@@ -35,11 +35,11 @@ function ReactSyncEditor({ code, onChange }: { code: string; onChange: (value: s
 function ReactWorkspace({ code, onChange }: { code: string; onChange: (value: string) => void }) {
   return (
     <SandpackProvider template="react" theme="dark" files={{ '/App.js': code }}>
-      <div className="grid h-[420px] grid-cols-1 gap-3 md:grid-cols-2">
-        <div className="overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
+      <div className="flex flex-col gap-3 md:grid md:h-105 md:grid-cols-2">
+        <div className="order-2 h-80 overflow-hidden rounded-md border border-neutral-200 md:order-1 md:h-full dark:border-neutral-800">
           <ReactSyncEditor code={code} onChange={onChange} />
         </div>
-        <SandpackLayout>
+        <SandpackLayout className="order-1 h-80 md:order-2 md:h-full">
           <SandpackPreview showOpenInCodeSandbox={false} showRefreshButton />
         </SandpackLayout>
       </div>
@@ -58,8 +58,8 @@ function VanillaWorkspace({ code, onChange }: { code: string; onChange: (value: 
   }, [code])
 
   return (
-    <div className="grid h-[420px] grid-cols-1 gap-3 md:grid-cols-2">
-      <div className="overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
+    <div className="flex flex-col gap-3 md:grid md:h-105 md:grid-cols-2">
+      <div className="order-2 h-80 overflow-hidden rounded-md border border-neutral-200 md:order-1 md:h-full dark:border-neutral-800">
         <Editor
           height="100%"
           language="html"
@@ -69,7 +69,7 @@ function VanillaWorkspace({ code, onChange }: { code: string; onChange: (value: 
           options={editorOptions}
         />
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="order-1 flex h-80 flex-col gap-2 md:order-2 md:h-full">
         <div className="flex justify-end">
           <button
             type="button"

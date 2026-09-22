@@ -1,4 +1,6 @@
-import Editor from '@monaco-editor/react'
+import Editor, { type OnMount } from '@monaco-editor/react'
+import { useRef, useState } from 'react'
+import type { editor as MonacoEditorNS } from 'monaco-editor'
 
 interface CodeBlockProps {
   code: string
@@ -6,7 +8,7 @@ interface CodeBlockProps {
 }
 
 const LINE_HEIGHT = 21
-const VERTICAL_PADDING = 28
+const MAX_HEIGHT = 420
 
 // Monaco has no registered "jsx" language id — it tokenizes JSX tags fine
 // under "javascript", but an unknown id silently renders as plain text.
@@ -17,8 +19,22 @@ const MONACO_LANGUAGE: Record<CodeBlockProps['language'], string> = {
 }
 
 export default function CodeBlock({ code, language }: CodeBlockProps) {
-  const lines = code.split('\n').length
-  const height = Math.min(lines * LINE_HEIGHT + VERTICAL_PADDING, 420)
+  const [height, setHeight] = useState(LINE_HEIGHT * code.split('\n').length + 28)
+  const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null)
+
+  function syncHeight() {
+    const editor = editorRef.current
+    if (!editor) return
+    // getContentHeight() reflects the editor's actual rendered line count —
+    // including extra visual lines from word-wrap — unlike a raw "\n" count.
+    setHeight(Math.min(editor.getContentHeight(), MAX_HEIGHT))
+  }
+
+  const handleMount: OnMount = (editor) => {
+    editorRef.current = editor
+    syncHeight()
+    editor.onDidContentSizeChange(syncHeight)
+  }
 
   return (
     <div className="overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
@@ -27,6 +43,7 @@ export default function CodeBlock({ code, language }: CodeBlockProps) {
         language={MONACO_LANGUAGE[language]}
         value={code}
         theme="vs-dark"
+        onMount={handleMount}
         options={{
           readOnly: true,
           domReadOnly: true,
