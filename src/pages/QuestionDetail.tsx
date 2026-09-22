@@ -56,7 +56,7 @@ export default function QuestionDetail() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-7xl px-4 py-10">
       <Link to="/questions" className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
         ← Questions
       </Link>
@@ -68,25 +68,18 @@ export default function QuestionDetail() {
         </span>
       </div>
 
-      <div className="mt-6 flex flex-col gap-8 lg:flex-row">
-        <div className="lg:w-2/5">
-          <section>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Problem</h2>
-            <p className="mt-2 text-neutral-700 dark:text-neutral-300">{question.problem}</p>
-          </section>
+      <div className="mt-6 max-w-3xl">
+        <section>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Problem</h2>
+          <p className="mt-2 text-neutral-700 dark:text-neutral-300">{question.problem}</p>
+        </section>
 
-          <ChecklistSection
-            title="Requirements"
-            questionId={question.id}
-            prefix="req"
-            items={question.requirements}
-          />
-          <ChecklistSection title="Edge Cases" questionId={question.id} prefix="edge" items={question.edgeCases} />
-        </div>
+        <ChecklistSection title="Requirements" questionId={question.id} prefix="req" items={question.requirements} />
+        <ChecklistSection title="Edge Cases" questionId={question.id} prefix="edge" items={question.edgeCases} />
+      </div>
 
-        <div className="lg:w-3/5">
-          <QuestionWorkspace key={question.id} question={question} />
-        </div>
+      <div className="mt-8">
+        <QuestionWorkspace key={question.id} question={question} />
       </div>
     </div>
   )
