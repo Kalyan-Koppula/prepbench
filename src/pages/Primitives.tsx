@@ -31,6 +31,15 @@ export default function Primitives() {
               <span className="font-medium">Why it matters: </span>
               {p.whyItMatters}
             </p>
+
+            <div className="mt-3">
+              <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">When to use it</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-neutral-600 dark:text-neutral-300">
+                {p.whenToUse.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            </div>
           </section>
         ))}
       </div>
