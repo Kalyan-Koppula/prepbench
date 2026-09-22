@@ -14,11 +14,21 @@ export const primitives: Primitive[] = [
     name: 'State',
     definition: "The data that, when it changes, must change what's on screen.",
     reactSnippet: `const [count, setCount] = useState(0);
-<button onClick={() => setCount(c => c + 1)}>{count}</button>`,
+
+<button onClick={() => setCount((c) => c + 1)}>
+  {count}
+</button>`,
     vanillaSnippet: `let count = 0;
 const btn = document.querySelector('button');
-function render() { btn.textContent = count; }
-btn.addEventListener('click', () => { count++; render(); });
+
+function render() {
+  btn.textContent = count;
+}
+
+btn.addEventListener('click', () => {
+  count++;
+  render();
+});
 render();`,
     whyItMatters:
       "In vanilla there is no framework watching your variable — every state change must be paired with an explicit call that updates the DOM.",
@@ -88,10 +98,17 @@ function destroy() { clearInterval(id); }`,
     vanillaSnippet: `function createStore(initial) {
   let state = initial;
   const listeners = new Set();
+
   return {
     get: () => state,
-    set: (next) => { state = next; listeners.forEach(fn => fn(state)); },
-    subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }
+    set: (next) => {
+      state = next;
+      listeners.forEach((fn) => fn(state));
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
   };
 }`,
     whyItMatters:
@@ -107,14 +124,26 @@ function destroy() { clearInterval(id); }`,
     definition: 'Loading async data and safely handling a component/section being torn down or re-triggered mid-request.',
     reactSnippet: `useEffect(() => {
   let cancelled = false;
-  fetch(url).then(r => r.json()).then(data => { if (!cancelled) setData(data); });
-  return () => { cancelled = true; };
+
+  fetch(url)
+    .then((r) => r.json())
+    .then((data) => {
+      if (!cancelled) setData(data);
+    });
+
+  return () => {
+    cancelled = true;
+  };
 }, [url]);`,
     vanillaSnippet: `let requestId = 0;
+
 async function load(url) {
   const thisRequest = ++requestId;
-  const data = await fetch(url).then(r => r.json());
-  if (thisRequest !== requestId) return; // a newer request superseded this one
+  const data = await fetch(url).then((r) => r.json());
+
+  // a newer request superseded this one
+  if (thisRequest !== requestId) return;
+
   render(data);
 }`,
     whyItMatters:
