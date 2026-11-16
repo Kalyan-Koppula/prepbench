@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+  <head>
+    <style>
+      body { font-family: sans-serif; max-width: 400px; margin: 24px auto; }
+      [role="tablist"] { display: flex; gap: 8px; }
+      .panel { padding: 16px; border: 1px solid #ccc; }
+      [aria-selected="true"] { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div role="tablist" id="tabs">
+      <button role="tab" data-id="one" aria-selected="true" tabindex="0">One</button>
+      <button role="tab" data-id="two" aria-selected="false" tabindex="-1">Two</button>
+      <button role="tab" data-id="three" aria-selected="false" tabindex="-1">Three</button>
+    </div>
+    <div class="panel" id="panel">Panel one</div>
+    <script>
+      const panels = { one: "Panel one", two: "Panel two", three: "Panel three" };
+      const tabsEl = document.getElementById("tabs");
+      const tabs = Array.from(tabsEl.querySelectorAll('[role="tab"]'));
+      const panel = document.getElementById("panel");
+
+      tabsEl.addEventListener("click", (e) => {
+        const tab = e.target.closest('[role="tab"]');
+        if (!tab) return;
+        activate(tab);
+      });
+      tabsEl.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const index = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const next = tabs[(index + delta + tabs.length) % tabs.length];
+        activate(next);
+        next.focus();
+      });
+
+      function activate(tab) {
+        tabs.forEach((t) => {
+          const isActive = t === tab;
+          t.setAttribute("aria-selected", String(isActive));
+          t.tabIndex = isActive ? 0 : -1;
+        });
+        panel.textContent = panels[tab.dataset.id];
+      }
+    </script>
+  </body>
+</html>

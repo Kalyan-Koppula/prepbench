@@ -12,6 +12,8 @@ export interface Question {
   starterVanilla: string
   solutionReact: string
   solutionVanilla: string
+  testsReact?: string // Testing-Library-style test file, run via SandpackTests (Section 11.2)
+  testsVanilla?: string // runs in the parent against the preview iframe (Section 11.1)
 }
 
 export const questions: Question[] = [
