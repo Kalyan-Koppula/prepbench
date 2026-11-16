@@ -25,7 +25,7 @@ export function Wordmark() {
         <span className="size-[7px] rounded-[1.5px] bg-mark" />
         <span className="size-[7px] rounded-[1.5px] border border-rule-strong" />
       </span>
-      <span className="hidden sm:inline">PrepBench</span>
+      <span>PrepBench</span>
     </span>
   )
 }
@@ -98,9 +98,60 @@ function UserMenu() {
   )
 }
 
+function MobileMenu({ onClose }: { onClose: () => void }) {
+  const { user, logout } = useSession()
+  return (
+    // Sits below the sticky header so the header's close button stays visible.
+    <div className="fixed inset-x-0 top-12 bottom-0 z-20 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <button type="button" className="absolute inset-0 bg-ink/30" aria-label="Close menu" onClick={onClose} />
+      <nav className="absolute inset-x-0 top-0 border-b border-rule bg-paper px-4 pt-1 pb-3 shadow-lg" aria-label="Main">
+        <ul className="divide-y divide-rule">
+          {links.map((l) => (
+            <li key={l.to}>
+              <Link
+                to={l.to}
+                activeOptions={{ exact: 'exact' in l && l.exact }}
+                onClick={onClose}
+                className="block py-3 text-base"
+                activeProps={{ className: 'font-semibold text-ink' }}
+                inactiveProps={{ className: 'text-graphite' }}
+              >
+                {l.label}
+              </Link>
+            </li>
+          ))}
+          {user && (
+            <>
+              <li>
+                <Link to="/account" onClick={onClose} className="block py-3 text-base text-graphite">
+                  Account
+                </Link>
+              </li>
+              {user.role === 'admin' && (
+                <li>
+                  <Link to="/admin" onClick={onClose} className="block py-3 text-base text-graphite">
+                    Manage users
+                  </Link>
+                </li>
+              )}
+              <li>
+                <button type="button" onClick={logout} className="block w-full py-3 text-left text-base text-graphite">
+                  Sign out
+                </button>
+              </li>
+            </>
+          )}
+        </ul>
+      </nav>
+    </div>
+  )
+}
+
 export default function Shell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const pathname = useLocation({ select: (l) => l.pathname })
+  useEffect(() => setMenuOpen(false), [pathname])
   const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session)/.test(pathname)
   const bare = pathname === '/login'
 
@@ -124,10 +175,21 @@ export default function Shell({ children }: { children: ReactNode }) {
       </a>
       <header className="sticky top-0 z-30 shrink-0 border-b border-rule bg-paper/90 backdrop-blur">
         <div className={cx('mx-auto flex h-12 items-center gap-2 px-4', !fullBleed && 'max-w-6xl')}>
-          <Link to="/" className="mr-1 rounded-md sm:mr-3" aria-label="PrepBench home">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="-ml-1 grid size-9 place-items-center rounded-md text-graphite hover:bg-sunken md:hidden"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+          >
+            <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              {menuOpen ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 6h14M3 10h14M3 14h14" />}
+            </svg>
+          </button>
+          <Link to="/" className="mr-1 rounded-md md:mr-3" aria-label="PrepBench home">
             <Wordmark />
           </Link>
-          <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto text-sm" aria-label="Main">
+          <nav className="hidden min-w-0 items-center gap-0.5 text-sm md:flex" aria-label="Main">
             {links.map((l) => (
               <Link
                 key={l.to}
@@ -145,7 +207,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden h-8 items-center gap-6 rounded-md border border-rule bg-raised px-2.5 text-sm text-faint hover:border-rule-strong sm:flex"
+              className="hidden h-8 items-center gap-6 rounded-md border border-rule bg-raised px-2.5 text-sm text-faint hover:border-rule-strong md:flex"
             >
               Search
               <span className="flex gap-0.5">
@@ -156,7 +218,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken sm:hidden"
+              className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken md:hidden"
               aria-label="Search"
             >
               <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
@@ -172,6 +234,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <main id="main" className={cx('flex-1', fullBleed && 'min-h-0')}>
         {children}
       </main>
+      {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
       {paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette onClose={() => setPaletteOpen(false)} />

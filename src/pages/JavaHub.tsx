@@ -26,7 +26,7 @@ function ModuleCard({ track }: { track: TrackMeta }) {
   const due = deck ? dueCards(quiz).filter(([, r]) => r.deck === deck.id).length : 0
 
   return (
-    <section className="rounded-lg border border-rule bg-raised p-4" aria-labelledby={`m-${track.id}`}>
+    <section className="min-w-0 rounded-lg border border-rule bg-raised p-4" aria-labelledby={`m-${track.id}`}>
       <h3 id={`m-${track.id}`} className="font-bold tracking-tight">
         {track.title}
       </h3>
@@ -122,7 +122,7 @@ export default function JavaHub() {
         {weeks.map((week) => (
           <section key={week} aria-labelledby={`w-${week}`}>
             <div className="mb-4 flex items-baseline gap-3 border-b border-rule-strong pb-2">
-              <h2 id={`w-${week}`} className={cx('text-lg font-bold tracking-tight', week === 0 && 'sr-only')}>
+              <h2 id={`w-${week}`} className={cx('shrink-0 text-lg font-bold tracking-tight whitespace-nowrap', week === 0 && 'sr-only')}>
                 Week {week}
               </h2>
               <p className="text-sm text-graphite">{WEEK_THEMES[week]}</p>

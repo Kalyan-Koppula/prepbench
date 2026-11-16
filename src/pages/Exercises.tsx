@@ -16,7 +16,7 @@ function CopyCommand({ command }: { command: string }) {
           setTimeout(() => setCopied(false), 1200)
         })
       }}
-      className="rounded border border-rule bg-sunken px-2 py-0.5 font-mono text-xs text-graphite hover:border-rule-strong hover:text-ink"
+      className="max-w-full rounded border border-rule bg-sunken px-2 py-0.5 text-left font-mono text-xs break-all whitespace-normal text-graphite hover:border-rule-strong hover:text-ink"
       title="Copy command"
     >
       {copied ? 'Copied' : command}
@@ -70,7 +70,7 @@ export default function Exercises() {
                             {e.interview}
                           </span>
                           <span className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                            <code className="font-mono text-graphite">{e.path}</code>
+                            <code className="font-mono break-all text-graphite">{e.path}</code>
                             <CopyCommand command={e.test} />
                           </span>
                         </span>

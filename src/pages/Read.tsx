@@ -38,7 +38,7 @@ export function ReadIndex() {
             )}
             <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
               {tracks.map((track) => (
-                <section key={track.id} aria-labelledby={`t-${track.id}`}>
+                <section key={track.id} aria-labelledby={`t-${track.id}`} className="min-w-0">
                   <h2
                     id={`t-${track.id}`}
                     className="text-lg font-bold tracking-tight"
