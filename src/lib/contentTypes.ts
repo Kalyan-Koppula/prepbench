@@ -22,11 +22,45 @@ export interface ProblemMeta {
   tags: string[]
 }
 
+export type Section = 'frontend' | 'java' | 'ai'
+
 export interface TrackMeta {
   id: string
   title: string
   order: number
   summary: string
+  section: Section
+  week?: number // Java modules: which week of the plan
+}
+
+export interface QuizDeckMeta {
+  id: string
+  title: string
+  order: number
+  module: string // track id
+  summary: string
+  cardCount: number
+}
+
+export interface QuizCard {
+  id: string
+  question: string // plain text, used for search and ids
+  questionHtml: string // inline markdown rendered
+  answerHtml: string
+}
+
+export interface QuizDeckData extends QuizDeckMeta {
+  cards: QuizCard[]
+}
+
+export interface Exercise {
+  id: string
+  module: string // track id
+  title: string
+  path: string // file in the companion repo
+  test: string // command to grade it
+  goal: string
+  interview: string // the question this prepares you for
 }
 
 export interface ArticleMeta {
@@ -61,4 +95,6 @@ export interface Manifest {
   problems: ProblemMeta[]
   tracks: TrackMeta[]
   articles: ArticleMeta[]
+  quizDecks: QuizDeckMeta[]
+  exercises: Exercise[]
 }

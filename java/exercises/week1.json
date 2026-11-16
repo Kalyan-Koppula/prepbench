@@ -1,0 +1,83 @@
+[
+  {
+    "id": "log-line-parser",
+    "module": "java-language",
+    "title": "Log line parser with records and streams",
+    "path": "src/main/java/prepbench/week1/LogLineParser.java",
+    "test": "mvn test -Dtest=LogLineParserTest",
+    "goal": "Parse log lines into a record (Optional for bad input), then count by level, rank services by errors and find earliest/latest with Collectors and java.time.",
+    "interview": "What does a record give you for free, and when would you still write a class? Follow-up: group these by level and rank services by error count in a stream, with deterministic tie-breaks."
+  },
+  {
+    "id": "sealed-result",
+    "module": "java-language",
+    "title": "Sealed Result<T> with pattern-matching switch",
+    "path": "src/main/java/prepbench/week1/Result.java",
+    "test": "mvn test -Dtest=ResultTest",
+    "goal": "Implement Ok/Err as records of a sealed interface with map, flatMap, recover, orElse, fold, sequence and a bounded-generic orElseThrow, every method an exhaustive switch.",
+    "interview": "Why does a sealed interface make switch exhaustive without a default? How does Optional.orElseThrow let the caller choose a checked exception type?"
+  },
+  {
+    "id": "money-value-object",
+    "module": "java-language",
+    "title": "Money: an immutable value object done right",
+    "path": "src/main/java/prepbench/week1/Money.java",
+    "test": "mvn test -Dtest=MoneyTest",
+    "goal": "Build Money with BigDecimal at the currency's scale, equals/hashCode/compareTo that agree, currency-mismatch exceptions, HALF_EVEN multiplication and a lossless allocate().",
+    "interview": "Why not double for money? Why is new BigDecimal(\"10.0\").equals(new BigDecimal(\"10.00\")) false, and how do you keep equals and compareTo consistent?"
+  },
+  {
+    "id": "text-stats-unicode",
+    "module": "java-language",
+    "title": "Text stats, Unicode-safe",
+    "path": "src/main/java/prepbench/week1/TextStats.java",
+    "test": "mvn test -Dtest=TextStatsTest",
+    "goal": "Word frequency, top-k with tie-breaks, longest palindromic word, code-point reversal and group-anagrams, all working on codePoints() rather than chars.",
+    "interview": "What is the difference between a char and a code point, and where does String.length() lie to you? Then: group anagrams in O(n * k log k), and why is the sorted string a good key?"
+  },
+  {
+    "id": "generic-retry",
+    "module": "java-language",
+    "title": "Generic retry with checked exceptions",
+    "path": "src/main/java/prepbench/week1/Retry.java",
+    "test": "mvn test -Dtest=RetryTest",
+    "goal": "retry(action, attempts, retryOn) over a throwing supplier, a custom checked RetryExhaustedException wrapping the last cause, and injectable backoff/sleeper so tests never sleep.",
+    "interview": "Why can't a java.util.function.Supplier throw IOException, and what do you do about it? When would you design an exception as checked vs unchecked?"
+  },
+  {
+    "id": "safe-divide-exceptions",
+    "module": "java-language",
+    "title": "Exceptions kata: hierarchy, try-with-resources, finally",
+    "path": "src/main/java/prepbench/week1/SafeDivide.java",
+    "test": "mvn test -Dtest=SafeDivideTest",
+    "goal": "A small checked hierarchy for division, exception translation with causes, and an AutoCloseable that logs so you can prove close order, suppressed exceptions and finally semantics.",
+    "interview": "In try-with-resources with two resources, which closes first and what happens if both the body and close() throw? What does finally run before, and why is return in finally a bug?"
+  },
+  {
+    "id": "sealed-shape-hierarchy",
+    "module": "java-oop",
+    "title": "Sealed Shape hierarchy with records",
+    "path": "src/main/java/prepbench/week1/ShapeHierarchy.java",
+    "test": "mvn test -Dtest=ShapeHierarchyTest",
+    "goal": "Sealed Shape with four validated records, a default kind() via switch, exhaustive describe() with a guarded pattern, a Comparator chain and PECS-friendly aggregations.",
+    "interview": "Explain sealed + records + switch as a replacement for the visitor pattern. Why can records not extend each other, and how does that protect equals symmetry?"
+  },
+  {
+    "id": "pizza-builder-strategy",
+    "module": "java-oop",
+    "title": "Builder with validation and strategy pricing",
+    "path": "src/main/java/prepbench/week1/PizzaBuilder.java",
+    "test": "mvn test -Dtest=PizzaBuilderTest",
+    "goal": "A fluent builder with required/optional fields, rules enforced in build(), an immutable product with defensive copies, and PricingStrategy lambdas that compose (percentOff, cheapestOf).",
+    "interview": "When do you reach for a builder instead of constructors or records? Where should validation live? Implement a strategy without an interface hierarchy."
+  },
+  {
+    "id": "event-bus-observer",
+    "module": "java-oop",
+    "title": "EventBus: observer pattern with generics",
+    "path": "src/main/java/prepbench/week1/EventBus.java",
+    "test": "mvn test -Dtest=EventBusTest",
+    "goal": "Subscribe by event class with Consumer<? super E>, polymorphic delivery in subscription order, unsubscribe handles, error isolation per listener, and safe (un)subscribe from inside a listener.",
+    "interview": "Design an in-process event bus. How do you store Consumer<?> per Class<?> without unchecked warnings everywhere? What breaks if a listener unsubscribes during delivery?"
+  }
+]

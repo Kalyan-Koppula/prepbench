@@ -1,0 +1,101 @@
+[
+  {
+    "id": "lru-cache-two-ways",
+    "module": "java-collections",
+    "title": "LRU cache: LinkedHashMap and by hand",
+    "path": "src/main/java/prepbench/week2/LruCache.java",
+    "test": "mvn test -Dtest=LruCacheTest",
+    "goal": "Implement get/put/remove with O(1) eviction twice: LinkedHashMap in access order with removeEldestEntry, then HashMap plus a hand-rolled doubly linked list with sentinels.",
+    "interview": "Design an LRU cache. Why does LinkedHashMap make it trivial, and what would you do without it? Why must containsKey not touch recency, and what changes to make it thread-safe?"
+  },
+  {
+    "id": "collections-cookbook",
+    "module": "java-collections",
+    "title": "Collections cookbook: 13 live-coding staples",
+    "path": "src/main/java/prepbench/week2/CollectionsCookbook.java",
+    "test": "mvn test -Dtest=CollectionsCookbookTest",
+    "goal": "Group by, top-k by frequency, dedupe, flatten, partition, merge sorted, intersection/difference, invert a map, sliding window max, most common, chunk, join; each with a precise ordering contract.",
+    "interview": "HashMap vs LinkedHashMap vs TreeMap: when does each one matter for the answer? Then: sliding window maximum in O(n) with a deque, and why the deque stays monotonic."
+  },
+  {
+    "id": "interval-set-treemap",
+    "module": "java-collections",
+    "title": "IntervalSet with TreeMap navigation",
+    "path": "src/main/java/prepbench/week2/IntervalSet.java",
+    "test": "mvn test -Dtest=IntervalSetTest",
+    "goal": "Add, remove, contains, covers, intersects and totalCovered over disjoint half-open intervals using floorEntry/ceilingEntry, merging on insert and splitting on remove.",
+    "interview": "Merge intervals is easy on a sorted array; now support online inserts and removals. What do floorEntry and ceilingEntry give you, and what is the complexity of add?"
+  },
+  {
+    "id": "top-k-heap-and-brackets",
+    "module": "java-collections",
+    "title": "PriorityQueue top-k and Deque balanced brackets",
+    "path": "src/main/java/prepbench/week2/TopKFrequent.java",
+    "test": "mvn test -Dtest=TopKFrequentTest",
+    "goal": "Top-k frequent with a bounded min-heap and a deterministic tie-break comparator, kth largest, merge k sorted lists, and balanced brackets with an ArrayDeque that reports the offending index.",
+    "interview": "Why a min-heap of size k rather than sorting? How do you encode a tie-break in a comparator so the result is stable? Why is java.util.Stack discouraged?"
+  },
+  {
+    "id": "immutability-audit",
+    "module": "java-collections",
+    "title": "Immutability audit: fix a leaky value class",
+    "path": "src/main/java/prepbench/week2/ImmutabilityAudit.java",
+    "test": "mvn test -Dtest=ImmutabilityAuditTest",
+    "goal": "Turn a class that leaks its List, Date and array into a truly immutable one: final fields, defensive copies in and out, with* methods, and value-based equals/hashCode including array contents.",
+    "interview": "What does immutable actually require beyond no setters? Where exactly can a mutable Date leak, and why does Objects.equals on two arrays compare identity?"
+  },
+  {
+    "id": "thread-safe-counter",
+    "module": "java-concurrency",
+    "title": "Thread-safe counter: synchronized, AtomicLong, LongAdder",
+    "path": "src/main/java/prepbench/week2/ThreadSafeCounter.java",
+    "test": "mvn test -Dtest=ThreadSafeCounterTest",
+    "goal": "Three implementations of the same counter interface, hammered by 8 threads with a start latch; every one must produce the exact count.",
+    "interview": "Why is count++ not atomic and why does volatile not fix it? What does synchronized guarantee beyond mutual exclusion? When would you pick LongAdder over AtomicLong?"
+  },
+  {
+    "id": "bounded-buffer-producer-consumer",
+    "module": "java-concurrency",
+    "title": "BoundedBuffer: wait/notifyAll and Lock/Condition",
+    "path": "src/main/java/prepbench/week2/BoundedBuffer.java",
+    "test": "mvn test -Dtest=BoundedBufferTest",
+    "goal": "A blocking FIFO buffer twice over: intrinsic monitor with wait/notifyAll, then ReentrantLock with notFull/notEmpty conditions; tests check blocking, interruption, ordering and 8x8 producers/consumers losing nothing.",
+    "interview": "Why must wait() always sit in a while loop? notify vs notifyAll, and how can notify deadlock here? What does a Condition buy you over the monitor, and when would you just use ArrayBlockingQueue?"
+  },
+  {
+    "id": "token-bucket-rate-limiter",
+    "module": "java-concurrency",
+    "title": "Token bucket rate limiter with an injectable clock",
+    "path": "src/main/java/prepbench/week2/TokenBucketRateLimiter.java",
+    "test": "mvn test -Dtest=TokenBucketRateLimiterTest",
+    "goal": "Thread-safe tryAcquire with lazy refill computed from an injected nanoTime supplier, fractional tokens kept exactly, a cap at capacity, and exactly `capacity` winners under contention.",
+    "interview": "Implement a rate limiter. Token bucket vs leaky bucket vs sliding window? Why refill on read instead of a timer thread, and how do you make it testable without sleeping?"
+  },
+  {
+    "id": "parallel-aggregator-completablefuture",
+    "module": "java-concurrency",
+    "title": "ParallelAggregator with CompletableFuture",
+    "path": "src/main/java/prepbench/week2/ParallelAggregator.java",
+    "test": "mvn test -Dtest=ParallelAggregatorTest",
+    "goal": "Fan out one supplyAsync per partition on a provided executor, combine with allOf/thenApply, unwrap failures into AggregationException, and offer a timed variant that restores the interrupt flag.",
+    "interview": "join vs get, CompletionException vs ExecutionException: where does an exception thrown in a stage end up? Why pass an executor instead of using the common pool, and how do you test async code deterministically?"
+  },
+  {
+    "id": "odd-even-printer",
+    "module": "java-concurrency",
+    "title": "Odd/even printer: two threads alternating",
+    "path": "src/main/java/prepbench/week2/OddEvenPrinter.java",
+    "test": "mvn test -Dtest=OddEvenPrinterTest",
+    "goal": "Print 1..n with one thread for odd and one for even numbers, strictly alternating, implemented with a Semaphore pair and again with synchronized/wait/notifyAll; the caller joins both threads.",
+    "interview": "The classic live threading question. Hand control between two threads without busy-waiting; explain why the semaphore version needs no loop but the monitor version does."
+  },
+  {
+    "id": "safe-publication-lazy-init",
+    "module": "java-concurrency",
+    "title": "Safe publication: lazy init three ways",
+    "path": "src/main/java/prepbench/week2/SafePublication.java",
+    "test": "mvn test -Dtest=SafePublicationTest",
+    "goal": "Double-checked locking with a volatile field, a lock-free AtomicReference variant that still runs the supplier once, and the holder idiom singleton; tests assert single initialisation with 32 threads released by a latch.",
+    "interview": "Why was double-checked locking broken before Java 5 and what does volatile fix? Why is the holder idiom the simplest correct lazy singleton? What does it cost to just mark the method synchronized?"
+  }
+]

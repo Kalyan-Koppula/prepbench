@@ -4,7 +4,7 @@
 // locally is pushed up.
 import { deleteProgress, pullProgress, pushProgress, type Json, type ProgressRow } from '../server/fns'
 
-export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock'
+export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise'
 
 export interface SyncStore {
   kind: Kind

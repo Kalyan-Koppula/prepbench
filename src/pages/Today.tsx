@@ -4,6 +4,7 @@ import { Button, DifficultyText, StatusSquare, statusOf } from '../components/ui
 import { useDsaProgress, type ProblemRecord } from '../dsa/progress'
 import { manifest, patternsById, problemsBySlug } from '../lib/content'
 import { formatLongDate } from '../lib/dates'
+import { dueCards, useQuizProgress } from '../lib/quiz'
 import type { ProblemMeta } from '../lib/contentTypes'
 import { startMock } from './mockSession'
 
@@ -59,6 +60,8 @@ function ProblemRow({ p, record, note }: { p: ProblemMeta; record?: ProblemRecor
 
 export default function Today() {
   const progress = useDsaProgress()
+  const quiz = useQuizProgress()
+  const cardsDue = dueCards(quiz).length
   const navigate = useNavigate()
   const now = Date.now()
   const total = manifest.problems.length
@@ -152,6 +155,21 @@ export default function Today() {
                 Options
               </Link>
             </div>
+          </section>
+          <section>
+            <h2 className="font-semibold">Java</h2>
+            <p className="mt-1 text-sm text-graphite">
+              {cardsDue > 0 ? (
+                <>
+                  <span className="bg-mark px-1 text-mark-ink">{cardsDue} cards due</span> for review.
+                </>
+              ) : (
+                'Four weeks of modules, decks and exercises.'
+              )}
+            </p>
+            <Link to={cardsDue > 0 ? '/java/quiz' : '/java'} className="mt-2 inline-block text-sm text-accent underline underline-offset-4">
+              {cardsDue > 0 ? 'Review now' : 'Open the Java track'}
+            </Link>
           </section>
           <section>
             <h2 className="font-semibold">Frontend</h2>

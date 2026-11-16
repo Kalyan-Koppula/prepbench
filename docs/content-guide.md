@@ -168,3 +168,74 @@ Articles are **interview cheat sheets**, not tutorials: what interviewers ask, t
 - `## Pitfalls` or `## Gotchas` when relevant.
 
 Length: 120–300 lines of markdown. Accurate and current (React 19, modern browsers, ES2024+).
+
+---
+
+## Java track
+
+The Java track reuses the article format with two extra `_track.md` fields, and adds quiz decks and repo exercises.
+
+### Java article tracks
+
+```yaml
+---
+title: Collections & Memory
+order: 23            # keep Java tracks in the 20s, in week order
+summary: One line.
+section: java        # required; frontend is the default
+week: 2              # which week of the 4-week plan
+---
+```
+
+Articles follow the normal rules (interview cheat sheets, 120–300 lines, tagged code fences: use `java`, `xml`, `properties`, `yaml`, `sql`, `bash`, `text`). Assume the reader is an experienced frontend engineer who knows HTTP, REST, HLD and JavaScript well: explain Java by contrast with JS where it helps ("`Map` keys are compared with `equals`/`hashCode`, not identity"), and skip anything a working programmer already knows. Target Java 21 and Spring Boot 3.5 (note Boot 4 where it matters). Every article ends with `## Common interview questions` (5–10 Q&As, two-to-four-sentence answers).
+
+### Quiz decks
+
+`content/quiz/<deck-id>.md`, one deck per module, 20–40 cards:
+
+```markdown
+---
+title: Collections
+order: 3
+module: java-collections     # the track id this deck belongs to
+summary: HashMap internals, ordering, iteration, immutability.
+---
+
+## Why must a HashMap key be effectively immutable?
+
+Because the bucket is chosen from `hashCode()` at insertion. If the key's state changes afterwards, the hash
+changes, and `get` looks in the wrong bucket, so the entry is unreachable even though it is still in the map.
+
+## What does `ConcurrentModificationException` actually detect?
+...
+```
+
+- The `## heading` is the question, exactly as you'd be asked in an interview. The body is the model answer: 1–5 sentences, markdown allowed, a short code line if it's the point. Aim for answers you could say out loud in 20 seconds.
+- Cards are identified by a hash of the question text, so changing a question resets its review history; changing an answer does not.
+- No duplicate questions across decks. Prefer "why/when/what happens if" over definitions.
+
+### Exercises
+
+The companion Maven project lives in `java/`. Each exercise is a starter class with TODOs under `java/src/main/java/prepbench/weekN/`, a JUnit 5 test class with the same name plus `Test` under `java/src/test/java/prepbench/weekN/`, and a reference solution at `java/solutions/prepbench/weekN/<Name>.java` (same package, same file name). Starters must compile and fail their tests; solutions must pass. `java/scripts/check-solutions.sh weekN` verifies both.
+
+Register exercises in `java/exercises/<module>.json`:
+
+```json
+[
+  {
+    "id": "lru-cache-linkedhashmap",
+    "module": "java-collections",
+    "title": "LRU cache with LinkedHashMap",
+    "path": "src/main/java/prepbench/week2/LruCache.java",
+    "test": "mvn test -Dtest=LruCacheTest",
+    "goal": "Implement get/put with O(1) eviction using access order.",
+    "interview": "Design an LRU cache; then: why does LinkedHashMap make this trivial, and what would you do without it?"
+  }
+]
+```
+
+`module` must be a track id; `path` must exist; ids must be unique and kebab-case.
+
+### AI section
+
+Tracks with `section: ai` (no `week`) appear under "AI for engineers" on the Read page, after the frontend tracks. Keep `order` in the 40s. Decks for AI tracks work the same way as Java decks (`module` = the track id) and show up on the Read page next to the track.

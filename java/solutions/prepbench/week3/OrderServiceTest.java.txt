@@ -1,0 +1,119 @@
+// Reference solution for src/test/java/prepbench/week3/OrderServiceTest.java. Kept as .txt because
+// scripts/check-solutions.sh copies solutions/ into src/main/java, where Mockito is not on the classpath.
+package prepbench.week3;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import prepbench.week3.OrderService.Line;
+import prepbench.week3.OrderService.Order;
+import prepbench.week3.OrderService.Receipt;
+
+@ExtendWith(MockitoExtension.class)
+class OrderServiceTest {
+
+  @Mock PaymentGateway gateway;
+  @Mock InventoryRepository inventory;
+  @InjectMocks OrderService service;
+
+  private static Order order(String customer, String sku, int qty, String unitPrice) {
+    return new Order(customer, List.of(new Line(sku, qty, new BigDecimal(unitPrice))));
+  }
+
+  @Test
+  void placesOrder_chargesTotal_thenReservesStock() {
+    when(inventory.stockOf("sku-1")).thenReturn(5);
+    when(gateway.charge(eq("c1"), any(BigDecimal.class))).thenReturn("ref-1");
+
+    Receipt receipt = service.place(order("c1", "sku-1", 2, "10.00"));
+
+    assertThat(receipt.paymentRef()).isEqualTo("ref-1");
+    assertThat(receipt.total()).isEqualByComparingTo("20.00");
+    InOrder inOrder = inOrder(gateway, inventory);
+    inOrder.verify(gateway, times(1)).charge("c1", new BigDecimal("20.00"));
+    inOrder.verify(inventory).reserve("sku-1", 2);
+  }
+
+  @Test
+  void outOfStock_failsBeforeCharging() {
+    when(inventory.stockOf("sku-1")).thenReturn(1);
+
+    assertThatThrownBy(() -> service.place(order("c1", "sku-1", 2, "10.00")))
+        .isInstanceOf(OrderService.OutOfStockException.class)
+        .hasMessageContaining("sku-1");
+    verifyNoInteractions(gateway);
+    verify(inventory, never()).reserve(anyString(), anyInt());
+  }
+
+  @Test
+  void declinedPayment_propagates_andReservesNothing() {
+    when(inventory.stockOf("sku-1")).thenReturn(5);
+    when(gateway.charge(anyString(), any(BigDecimal.class)))
+        .thenThrow(new PaymentGateway.PaymentDeclinedException("declined"));
+
+    assertThatThrownBy(() -> service.place(order("c1", "sku-1", 1, "10.00")))
+        .isInstanceOf(PaymentGateway.PaymentDeclinedException.class);
+    verify(inventory, never()).reserve(anyString(), anyInt());
+  }
+
+  @Test
+  void transientFailure_isRetriedExactlyOnce() {
+    when(inventory.stockOf("sku-1")).thenReturn(5);
+    when(gateway.charge(anyString(), any(BigDecimal.class)))
+        .thenThrow(new PaymentGateway.TransientPaymentException("blip"))
+        .thenReturn("ref-2");
+
+    Receipt receipt = service.place(order("c1", "sku-1", 1, "10.00"));
+
+    assertThat(receipt.paymentRef()).isEqualTo("ref-2");
+    verify(gateway, times(2)).charge("c1", new BigDecimal("10.00"));
+    verify(inventory).reserve("sku-1", 1);
+  }
+
+  @Test
+  void secondTransientFailure_isNotRetriedAgain() {
+    when(inventory.stockOf("sku-1")).thenReturn(5);
+    when(gateway.charge(anyString(), any(BigDecimal.class)))
+        .thenThrow(new PaymentGateway.TransientPaymentException("blip 1"))
+        .thenThrow(new PaymentGateway.TransientPaymentException("blip 2"));
+
+    assertThatThrownBy(() -> service.place(order("c1", "sku-1", 1, "10.00")))
+        .isInstanceOf(PaymentGateway.TransientPaymentException.class)
+        .hasMessage("blip 2");
+    verify(gateway, times(2)).charge(anyString(), any(BigDecimal.class));
+    verify(inventory, never()).reserve(anyString(), anyInt());
+  }
+
+  @Test
+  void chargedAmountIsTheSumOfAllLines() {
+    when(inventory.stockOf(anyString())).thenReturn(10);
+    when(gateway.charge(anyString(), any(BigDecimal.class))).thenReturn("ref-3");
+    Order twoLines =
+        new Order("c1", List.of(new Line("a", 3, new BigDecimal("2.50")), new Line("b", 1, new BigDecimal("5.00"))));
+
+    service.place(twoLines);
+
+    ArgumentCaptor<BigDecimal> amount = ArgumentCaptor.forClass(BigDecimal.class);
+    verify(gateway).charge(eq("c1"), amount.capture());
+    assertThat(amount.getValue()).isEqualByComparingTo("12.50");
+  }
+}

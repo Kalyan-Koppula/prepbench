@@ -1,0 +1,74 @@
+[
+  {
+    "id": "order-service-mockito",
+    "module": "java-tooling",
+    "title": "Unit-test OrderService with Mockito",
+    "path": "src/test/java/prepbench/week3/OrderServiceTest.java",
+    "test": "mvn test -Dtest=OrderServiceTest",
+    "goal": "Delete the @Disabled line, then fill in six Mockito tests: stubs, consecutive stubbing, ArgumentCaptor, verify/never, InOrder, under strict stubs. Reference: solutions/prepbench/week3/OrderServiceTest.java.txt.",
+    "interview": "How would you unit-test a service that calls a payment provider? Then: what does over-verifying with verify() cost you?"
+  },
+  {
+    "id": "jackson-mapping",
+    "module": "java-tooling",
+    "title": "Jackson: snake_case, dates, polymorphism",
+    "path": "src/main/java/prepbench/week3/JacksonMapping.java",
+    "test": "mvn test -Dtest=JacksonMappingTest",
+    "goal": "Configure an ObjectMapper and annotate records so a snake_case payload with ISO dates, unknown fields and a type discriminator round-trips.",
+    "interview": "Why did my Instant serialise as a number, and why did an extra field 500 the request? Which defaults does Boot change?"
+  },
+  {
+    "id": "di-wiring",
+    "module": "spring-core",
+    "title": "DI wiring: @Primary, @Qualifier, @ConfigurationProperties",
+    "path": "src/main/java/prepbench/week3/DiWiring.java",
+    "test": "mvn test -Dtest=DiWiringTest",
+    "goal": "Wire two Notifier beans into a constructor-injected service and bind a notify.* properties record.",
+    "interview": "Two beans implement the same interface; what happens on injection and what are your options? Why constructor injection?"
+  },
+  {
+    "id": "bean-lifecycle-lab",
+    "module": "spring-core",
+    "title": "Bean lifecycle, scopes and @Lazy",
+    "path": "src/main/java/prepbench/week3/BeanLifecycleLab.java",
+    "test": "mvn test -Dtest=BeanLifecycleLabTest",
+    "goal": "Add lifecycle callbacks and scopes so the recorded init/destroy order matches what Spring guarantees.",
+    "interview": "In what order do @PostConstruct, afterPropertiesSet and init-method run? What happens to a prototype bean on shutdown?"
+  },
+  {
+    "id": "transactional-proxy-trap",
+    "module": "spring-core",
+    "title": "The @Transactional self-invocation trap",
+    "path": "src/main/java/prepbench/week3/TransactionalProxyTrap.java",
+    "test": "mvn test -Dtest=TransactionalProxyTrapTest",
+    "goal": "Restructure a service so its @Transactional method actually runs through the proxy, and make a checked exception roll back.",
+    "interview": "Why did my @Transactional not roll back? Explain proxies, self-invocation, and the checked-vs-unchecked rollback default."
+  },
+  {
+    "id": "bookmarks-controller",
+    "module": "spring-boot-rest",
+    "title": "Bookmarks REST controller with Problem Details",
+    "path": "src/main/java/prepbench/week3/BookmarksController.java",
+    "test": "mvn test -Dtest=BookmarksControllerTest",
+    "goal": "CRUD endpoints over a mocked service: validated request record, 201 + Location, paging params, 404 as RFC 9457 ProblemDetail via @ControllerAdvice.",
+    "interview": "Walk me through what happens between an HTTP request hitting Spring MVC and your handler method. How do you standardise error responses?"
+  },
+  {
+    "id": "validation-and-errors",
+    "module": "spring-boot-rest",
+    "title": "Custom constraint and a consistent error body",
+    "path": "src/main/java/prepbench/week3/ValidationAndErrors.java",
+    "test": "mvn test -Dtest=ValidationAndErrorsTest",
+    "goal": "Write a @Slug constraint + validator, annotate a nested request record, and aggregate field errors into a sorted ProblemDetail.",
+    "interview": "Where does Bean Validation run in Spring MVC, and what is the difference between @Valid and @Validated?"
+  },
+  {
+    "id": "rest-client-with-timeouts",
+    "module": "spring-boot-rest",
+    "title": "RestClient with timeouts, error mapping and retry",
+    "path": "src/main/java/prepbench/week3/RestClientWithTimeouts.java",
+    "test": "mvn test -Dtest=RestClientWithTimeoutsTest",
+    "goal": "Build a RestClient-based GeoClient: base URL, connect/read timeouts, 4xx to domain exceptions, one retry on 5xx or I/O failure.",
+    "interview": "Which HTTP failures are safe to retry and why? What goes wrong when an outbound call has no timeout?"
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "jpa-model",
+    "module": "spring-data-security",
+    "title": "JPA entities over a Flyway migration",
+    "path": "src/main/java/prepbench/week4/JpaModel.java",
+    "test": "mvn test -Dtest=JpaModelTest",
+    "goal": "Map User, Bookmark (many-to-one, lazy) and Tag (many-to-many) onto V1__init.sql so ddl-auto=validate passes, with equals/hashCode that survive persist.",
+    "interview": "How do you implement equals/hashCode on a JPA entity and why? Owning side vs inverse side; why migrations instead of ddl-auto=update?"
+  },
+  {
+    "id": "repository-queries",
+    "module": "spring-data-security",
+    "title": "Spring Data queries, paging, projections, bulk updates",
+    "path": "src/main/java/prepbench/week4/RepositoryQueries.java",
+    "test": "mvn test -Dtest=RepositoryQueriesTest",
+    "goal": "Replace placeholder default methods with derived queries, exists/count, a JPQL @Query with Pageable, interface and record projections, and a @Modifying update.",
+    "interview": "What does Spring Data generate from findByStatusAndAssigneeOrderByPriorityDesc, and when do you switch to @Query? Why does a bulk update need clearAutomatically?"
+  },
+  {
+    "id": "n-plus-one-fix",
+    "module": "spring-data-security",
+    "title": "Find and fix an N+1 query",
+    "path": "src/main/java/prepbench/week4/NPlusOneFix.java",
+    "test": "mvn test -Dtest=NPlusOneFixTest",
+    "goal": "Add a fetch-join or @EntityGraph query and a read-only transaction so the roster loads in at most 2 SQL statements (asserted via Hibernate statistics).",
+    "interview": "How do you detect an N+1 in production? Compare join fetch, @EntityGraph and batch fetching; what does readOnly change?"
+  },
+  {
+    "id": "optimistic-locking",
+    "module": "spring-data-security",
+    "title": "Optimistic locking with @Version and retry",
+    "path": "src/main/java/prepbench/week4/OptimisticLocking.java",
+    "test": "mvn test -Dtest=OptimisticLockingTest",
+    "goal": "Add @Version so a stale write fails with ObjectOptimisticLockingFailureException, then retry the read-modify-write in a fresh transaction up to three times.",
+    "interview": "Optimistic vs pessimistic locking: when each? Where exactly does the version check happen, and why must a retry re-read in a new transaction?"
+  },
+  {
+    "id": "security-config",
+    "module": "spring-data-security",
+    "title": "Stateless JWT SecurityFilterChain",
+    "path": "src/main/java/prepbench/week4/SecurityConfig.java",
+    "test": "mvn test -Dtest=SecurityConfigTest",
+    "goal": "Public health and login, everything else authenticated, HS256 resource server with roles-claim mapping, and @PreAuthorize on an admin endpoint.",
+    "interview": "Walk through the Spring Security filter chain for a bearer-token request. Why disable CSRF here? 401 vs 403? HS256 vs RS256?"
+  },
+  {
+    "id": "password-and-tokens",
+    "module": "spring-data-security",
+    "title": "BCrypt passwords and an HS256 TokenService",
+    "path": "src/main/java/prepbench/week4/PasswordAndTokens.java",
+    "test": "mvn test -Dtest=PasswordAndTokensTest",
+    "goal": "Return a BCrypt encoder and build a TokenService that issues and strictly verifies JWTs (signature, issuer, expiry via an injected Clock).",
+    "interview": "Why BCrypt rather than SHA-256 for passwords? What does a JWT guarantee, what doesn't it, and how do you handle logout or revocation?"
+  }
+]

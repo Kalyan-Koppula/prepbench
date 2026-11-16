@@ -1,13 +1,14 @@
-import type { ArticleData, Manifest, ProblemData, ProblemMeta } from './contentTypes'
+import type { ArticleData, Manifest, ProblemData, ProblemMeta, QuizDeckData } from './contentTypes'
 
 // The manifest is small and eagerly bundled; problems, articles and pattern
 // cheat sheets are one lazily-loaded chunk each. Globs (rather than direct
 // imports) keep type-checking independent of whether content was generated.
 const manifestModule = import.meta.glob<Manifest>('../generated/manifest.json', { eager: true, import: 'default' })
-export const manifest: Manifest = Object.values(manifestModule)[0] ?? { patterns: [], problems: [], tracks: [], articles: [] }
+export const manifest: Manifest = Object.values(manifestModule)[0] ?? { patterns: [], problems: [], tracks: [], articles: [], quizDecks: [], exercises: [] }
 
 const problemLoaders = import.meta.glob<ProblemData>('../generated/problems/*.json', { import: 'default' })
 const articleLoaders = import.meta.glob<ArticleData>('../generated/articles/*.json', { import: 'default' })
+const quizLoaders = import.meta.glob<QuizDeckData>('../generated/quiz/*.json', { import: 'default' })
 const patternLoaders = import.meta.glob<{ id: string; html: string }>('../generated/patterns/*.json', { import: 'default' })
 
 export function loadProblem(slug: string): Promise<ProblemData | null> {
@@ -17,6 +18,11 @@ export function loadProblem(slug: string): Promise<ProblemData | null> {
 
 export function loadArticle(slug: string): Promise<ArticleData | null> {
   const load = articleLoaders[`../generated/articles/${slug}.json`]
+  return load ? load() : Promise.resolve(null)
+}
+
+export function loadQuizDeck(id: string): Promise<QuizDeckData | null> {
+  const load = quizLoaders[`../generated/quiz/${id}.json`]
   return load ? load() : Promise.resolve(null)
 }
 

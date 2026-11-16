@@ -10,7 +10,7 @@ export default function FrontendHub() {
   const primProgress = primitiveProgress.useAll()
   const solved = questions.filter((q) => progress[q.id]?.status === 'solved').length
   const primSolved = primitives.filter((p) => primProgress[p.id]?.status === 'solved').length
-  const tracks = manifest.tracks.filter((t) => t.id !== 'playbook')
+  const tracks = manifest.tracks.filter((t) => t.id !== 'playbook' && t.section === 'frontend')
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20">

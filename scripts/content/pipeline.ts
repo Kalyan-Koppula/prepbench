@@ -6,6 +6,16 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import matter from 'gray-matter'
+
+// gray-matter throws on malformed YAML; turn that into a content error.
+function parseFrontmatter(src: string, where: string, report: Problems) {
+  try {
+    return matter(src)
+  } catch (e) {
+    report.err(where, `frontmatter is not valid YAML: ${(e as Error).message.split('\n')[0]}`)
+    return { data: {} as Record<string, never>, content: '' }
+  }
+}
 import rehypeShiki from '@shikijs/rehype'
 import rehypeSlug from 'rehype-slug'
 import rehypeStringify from 'rehype-stringify'
@@ -36,11 +46,12 @@ export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const
 export const LISTS = ['neetcode150', 'striver', 'extra'] as const
 const COMPARE_MODES: CompareMode[] = ['exact', 'unordered', 'unordered-nested', 'float', 'checker']
 const SHIKI_THEMES: Record<'light' | 'dark', BundledTheme> = { light: 'github-light', dark: 'github-dark-dimmed' }
-const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css', 'json', 'bash', 'python']
+const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css', 'json', 'bash', 'python', 'java', 'xml', 'yaml', 'sql', 'properties', 'dockerfile']
 
 // ---------- Types written to src/generated ----------
 
-import type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta } from '../../src/lib/contentTypes.ts'
+import { createHash } from 'node:crypto'
+import type { ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
 export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
 
 // ---------- Markdown ----------
@@ -149,7 +160,7 @@ async function buildProblem(dir: string, patternId: string, root: string, report
   }
   if (!problemMd || !editorialMd || !solutionTs || !testsJson) return null
 
-  const { data: fm, content: body } = matter(problemMd)
+  const { data: fm, content: body } = parseFrontmatter(problemMd, where, report)
 
   if (typeof fm.title !== 'string' || !fm.title.trim()) report.err(where, 'title is required')
   if (!DIFFICULTIES.includes(fm.difficulty)) report.err(where, `difficulty must be one of ${DIFFICULTIES.join(', ')}`)
@@ -380,6 +391,7 @@ export interface BuildResult {
   patternArticles: Record<string, string> // pattern id -> cheat sheet html
   problems: ProblemData[]
   articles: ArticleData[]
+  quizDecks: QuizDeckData[]
   errors: string[]
   warnings: string[]
 }
@@ -402,7 +414,7 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
       report.err(where, 'missing _pattern.md')
       continue
     }
-    const { data, content } = matter(pmd)
+    const { data, content } = parseFrontmatter(pmd, where, report)
     if (typeof data.title !== 'string' || typeof data.order !== 'number' || typeof data.summary !== 'string')
       report.err(where, '_pattern.md needs title, order (number), summary')
     patternArticles[patternId] = await renderMarkdown(content)
@@ -432,21 +444,94 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
       report.err(where, 'missing _track.md')
       continue
     }
-    const { data: td } = matter(tmd)
+    const { data: td } = parseFrontmatter(tmd, where, report)
     if (typeof td.title !== 'string' || typeof td.order !== 'number' || typeof td.summary !== 'string')
       report.err(where, '_track.md needs title, order (number), summary')
-    tracks.push({ id: trackId, title: td.title, order: td.order, summary: td.summary })
+    const section = td.section ?? 'frontend'
+    if (!['frontend', 'java', 'ai'].includes(section)) report.err(where, 'section must be frontend, java or ai')
+    if (td.week !== undefined && typeof td.week !== 'number') report.err(where, 'week must be a number')
+    tracks.push({ id: trackId, title: td.title, order: td.order, summary: td.summary, section, ...(td.week !== undefined ? { week: td.week } : {}) })
     for (const file of readdirSync(tdir).filter((f) => f.endsWith('.md') && !f.startsWith('_')).sort()) {
       const slug = file.replace(/\.md$/, '')
       const fwhere = `${where}/${file}`
       if (!SLUG_RE.test(slug)) report.err(fwhere, 'file name must be kebab-case')
-      const { data, content } = matter(readFileSync(join(tdir, file), 'utf8'))
+      const { data, content } = parseFrontmatter(readFileSync(join(tdir, file), 'utf8'), fwhere, report)
       if (typeof data.title !== 'string' || typeof data.order !== 'number' || typeof data.summary !== 'string') {
         report.err(fwhere, 'needs title, order (number), summary')
         continue
       }
       const html = await renderMarkdown(content)
       articles.push({ slug, title: data.title, track: trackId, order: data.order, summary: data.summary, readMinutes: readingMinutes(content), html, toc: tocFrom(html) })
+    }
+  }
+
+  // Quiz decks: content/quiz/<deck>.md, one "## question" section per card.
+  const quizDecks: QuizDeckData[] = []
+  const quizRoot = join(root, 'content', 'quiz')
+  const trackIds = new Set(tracks.map((t) => t.id))
+  if (existsSync(quizRoot)) {
+    for (const file of readdirSync(quizRoot).filter((f) => f.endsWith('.md')).sort()) {
+      const id = file.replace(/\.md$/, '')
+      const where = `content/quiz/${file}`
+      if (!inScope(where) && !inScope('content/quiz')) continue
+      if (!SLUG_RE.test(id)) report.err(where, 'file name must be kebab-case')
+      const { data, content } = parseFrontmatter(readFileSync(join(quizRoot, file), 'utf8'), where, report)
+      if (typeof data.title !== 'string' || typeof data.order !== 'number' || typeof data.summary !== 'string' || typeof data.module !== 'string') {
+        report.err(where, 'needs title, order (number), module (track id), summary')
+        continue
+      }
+      if (!trackIds.has(data.module)) (opts.only?.length ? report.warn : report.err).call(report, where, `module "${data.module}" is not a track id${opts.only?.length ? ' (in this scope)' : ''}`)
+      const sections = content.split(/^## +/m).slice(1)
+      if (sections.length < 10) report.err(where, `a deck needs at least 10 cards, found ${sections.length}`)
+      const cards = []
+      const seenQ = new Set<string>()
+      for (const sec of sections) {
+        const nl = sec.indexOf('\n')
+        const question = (nl === -1 ? sec : sec.slice(0, nl)).trim()
+        const answer = nl === -1 ? '' : sec.slice(nl + 1).trim()
+        if (!question) report.err(where, 'empty question heading')
+        if (answer.length < 20) report.err(where, `answer for "${question.slice(0, 40)}" is too short`)
+        if (answer.length > 2500) report.warn(where, `answer for "${question.slice(0, 40)}" is long for a flashcard`)
+        if (seenQ.has(question)) report.err(where, `duplicate question "${question.slice(0, 40)}"`)
+        seenQ.add(question)
+        const cardId = createHash('sha1').update(question).digest('hex').slice(0, 10)
+        const questionHtml = (await renderMarkdown(question)).replace(/^<p>|<\/p>\s*$/g, '').trim()
+        cards.push({ id: cardId, question, questionHtml, answerHtml: await renderMarkdown(answer) })
+      }
+      quizDecks.push({ id, title: data.title, order: data.order, module: data.module, summary: data.summary, cardCount: cards.length, cards })
+    }
+  }
+  quizDecks.sort((a, b) => a.order - b.order)
+
+  // Exercises: java/exercises/*.json, written alongside the companion repo.
+  const exercises: Exercise[] = []
+  const exRoot = join(root, 'java', 'exercises')
+  if (existsSync(exRoot)) {
+    const seenIds = new Set<string>()
+    for (const file of readdirSync(exRoot).filter((f) => f.endsWith('.json')).sort()) {
+      const where = `java/exercises/${file}`
+      let list: Exercise[]
+      try {
+        list = JSON.parse(readFileSync(join(exRoot, file), 'utf8'))
+      } catch (e) {
+        report.err(where, `invalid JSON: ${(e as Error).message}`)
+        continue
+      }
+      if (!Array.isArray(list)) {
+        report.err(where, 'must be a JSON array')
+        continue
+      }
+      list.forEach((e, i) => {
+        for (const k of ['id', 'module', 'title', 'path', 'test', 'goal', 'interview'] as const) {
+          if (typeof e[k] !== 'string' || !e[k].trim()) report.err(where, `exercise ${i}: ${k} is required`)
+        }
+        if (!SLUG_RE.test(e.id ?? '')) report.err(where, `exercise ${i}: id must be kebab-case`)
+        if (seenIds.has(e.id)) report.err(where, `duplicate exercise id ${e.id}`)
+        seenIds.add(e.id)
+        if (!trackIds.has(e.module)) (opts.only?.length ? report.warn : report.err).call(report, where, `exercise ${e.id}: module "${e.module}" is not a track id${opts.only?.length ? ' (in this scope)' : ''}`)
+        if (e.path && !existsSync(join(root, 'java', e.path))) report.err(where, `exercise ${e.id}: java/${e.path} does not exist`)
+        exercises.push({ id: e.id, module: e.module, title: e.title, path: e.path, test: e.test, goal: e.goal, interview: e.interview })
+      })
     }
   }
 
@@ -469,8 +554,10 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     problems: problems.map(({ slug, title, difficulty, pattern, order, lists, tags }) => ({ slug, title, difficulty, pattern, order, lists, tags })),
     tracks,
     articles: articles.map(({ slug, title, track, order, summary, readMinutes }) => ({ slug, title, track, order, summary, readMinutes })),
+    quizDecks: quizDecks.map(({ cards: _cards, ...meta }) => meta),
+    exercises,
   }
-  return { manifest, patternArticles, problems, articles, errors: report.errors, warnings: report.warnings }
+  return { manifest, patternArticles, problems, articles, quizDecks, errors: report.errors, warnings: report.warnings }
 }
 
 export function writeGenerated(outDir: string, result: BuildResult) {
@@ -478,6 +565,8 @@ export function writeGenerated(outDir: string, result: BuildResult) {
   mkdirSync(join(outDir, 'problems'), { recursive: true })
   mkdirSync(join(outDir, 'articles'), { recursive: true })
   mkdirSync(join(outDir, 'patterns'), { recursive: true })
+  mkdirSync(join(outDir, 'quiz'), { recursive: true })
+  for (const d of result.quizDecks) writeFileSync(join(outDir, 'quiz', `${d.id}.json`), JSON.stringify(d))
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(result.manifest))
   for (const [id, html] of Object.entries(result.patternArticles))
     writeFileSync(join(outDir, 'patterns', `${id}.json`), JSON.stringify({ id, html }))

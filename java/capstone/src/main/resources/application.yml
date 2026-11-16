@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: bookmarks
+  profiles:
+    default: dev
+  datasource:
+    url: jdbc:h2:mem:bookmarks;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false            # no lazy loading from controllers; the service layer owns transactions
+    hibernate:
+      ddl-auto: validate           # Flyway owns the schema; Hibernate only checks the mapping against it
+  flyway:
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:dev-only-secret-change-me-please-32-bytes!!}
+    ttl: 1h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  jpa:
+    show-sql: false
+
+app:
+  jwt:
+    secret: test-secret-for-the-capstone-tests-32-bytes!!
+    ttl: 15m

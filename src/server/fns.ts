@@ -7,7 +7,7 @@ import { SESSION_COOKIE, SESSION_DAYS, sessionCookieOptions, userForToken, type 
 import { hashPassword, randomToken, sha256Hex, validatePassword, verifyPassword } from './password'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock'])
+const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise'])
 const MAX_ROW_BYTES = 200_000
 
 class HttpError extends Error {

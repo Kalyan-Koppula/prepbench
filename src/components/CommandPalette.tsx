@@ -8,7 +8,7 @@ import type { Difficulty } from '../lib/contentTypes'
 interface Item {
   id: string
   title: string
-  kind: 'Problem' | 'Pattern' | 'Article' | 'Machine coding' | 'Page'
+  kind: 'Problem' | 'Pattern' | 'Article' | 'Machine coding' | 'Quiz deck' | 'Page'
   detail: string
   to: string
   difficulty?: Difficulty
@@ -19,6 +19,8 @@ function buildIndex(): Item[] {
   const items: Item[] = [
     { id: 'p:mock', title: 'Start a mock interview', kind: 'Page', detail: 'Timed, no hints', to: '/mock', haystack: 'mock interview timer' },
     { id: 'p:primitives', title: 'Primitives refresher', kind: 'Page', detail: 'Frontend', to: '/frontend/primitives', haystack: 'primitives react vanilla' },
+    { id: 'p:java', title: 'Java track', kind: 'Page', detail: 'Four-week plan', to: '/java', haystack: 'java spring boot track plan' },
+    { id: 'p:exercises', title: 'Java exercises', kind: 'Page', detail: 'Companion repo', to: '/java/exercises', haystack: 'java exercises maven junit' },
   ]
   for (const p of manifest.problems) {
     const pattern = patternsById.get(p.pattern)?.title ?? ''
@@ -30,6 +32,9 @@ function buildIndex(): Item[] {
   for (const a of manifest.articles) {
     const track = tracksById.get(a.track)?.title ?? ''
     items.push({ id: `a:${a.slug}`, title: a.title, kind: 'Article', detail: track, to: `/read/${a.slug}`, haystack: `${a.title} ${track} ${a.summary}`.toLowerCase() })
+  }
+  for (const d of manifest.quizDecks) {
+    items.push({ id: `d:${d.id}`, title: d.title, kind: 'Quiz deck', detail: `${d.cardCount} cards`, to: `/java/quiz/${d.id}`, haystack: `${d.title} quiz flashcards java ${d.summary}`.toLowerCase() })
   }
   for (const q of questions) {
     items.push({ id: `q:${q.id}`, title: q.title, kind: 'Machine coding', detail: q.category, to: `/frontend/questions/${q.id}`, difficulty: q.difficulty, haystack: `${q.title} ${q.category} machine coding`.toLowerCase() })

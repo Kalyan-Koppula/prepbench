@@ -11,6 +11,7 @@ const links = [
   { to: '/problems', label: 'Problems' },
   { to: '/mock', label: 'Mock' },
   { to: '/frontend', label: 'Frontend' },
+  { to: '/java', label: 'Java' },
   { to: '/read', label: 'Read' },
 ] as const
 
