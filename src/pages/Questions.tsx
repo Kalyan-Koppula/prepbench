@@ -41,7 +41,7 @@ export default function Questions() {
           return (
             <Link
               key={q.id}
-              to={`/questions/${q.id}`}
+              to={`/frontend/questions/${q.id}`}
               className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-4 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600"
             >
               <div className="flex items-start justify-between gap-2">

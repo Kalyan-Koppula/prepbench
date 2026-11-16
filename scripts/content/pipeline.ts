@@ -1,0 +1,486 @@
+// Build-time content pipeline. Reads /content, validates it, runs every
+// reference solution to compute expected outputs, renders markdown to HTML
+// with Shiki highlighting, and writes JSON the app lazy-loads. Nothing here
+// ships to the browser: the client only sees the generated JSON.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import matter from 'gray-matter'
+import rehypeShiki from '@shikijs/rehype'
+import rehypeSlug from 'rehype-slug'
+import rehypeStringify from 'rehype-stringify'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { codeToHtml, type BundledLanguage, type BundledTheme } from 'shiki'
+import { transform } from 'sucrase'
+import { unified } from 'unified'
+import {
+  compareOutput,
+  formatArgs,
+  formatValue,
+  loadEntry,
+  runCase,
+  starterCode,
+  type Checker,
+  type ClassTest,
+  type CompareMode,
+  type FunctionTest,
+  type MethodSig,
+  type Param,
+  type RunSpec,
+  type TestCase,
+} from '../../src/dsa/harness.ts'
+
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const
+export const LISTS = ['neetcode150', 'striver', 'extra'] as const
+const COMPARE_MODES: CompareMode[] = ['exact', 'unordered', 'unordered-nested', 'float', 'checker']
+const SHIKI_THEMES: Record<'light' | 'dark', BundledTheme> = { light: 'github-light', dark: 'github-dark-dimmed' }
+const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css', 'json', 'bash', 'python']
+
+// ---------- Types written to src/generated ----------
+
+import type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta } from '../../src/lib/contentTypes.ts'
+export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
+
+// ---------- Markdown ----------
+
+let processorPromise: Promise<(md: string) => Promise<string>> | null = null
+
+function markdownRenderer() {
+  processorPromise ??= (async () => {
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(remarkRehype)
+      .use(rehypeSlug)
+      .use(rehypeShiki, {
+        themes: SHIKI_THEMES,
+        langs: SHIKI_LANGS,
+        defaultLanguage: 'text',
+        fallbackLanguage: 'text',
+        defaultColor: false,
+      })
+      .use(rehypeStringify)
+    return async (md: string) => String(await processor.process(md))
+  })()
+  return processorPromise
+}
+
+export async function renderMarkdown(md: string) {
+  return (await markdownRenderer())(md)
+}
+
+async function highlight(code: string, lang: string) {
+  return codeToHtml(code, { lang, themes: SHIKI_THEMES, defaultColor: false })
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// ---------- Helpers ----------
+
+export function stripTypes(ts: string): string {
+  const js = transform(ts, { transforms: ['typescript'], disableESTransforms: true }).code
+  return js.replace(/\n{3,}/g, '\n\n').trim() + '\n'
+}
+
+function readIf(path: string) {
+  return existsSync(path) ? readFileSync(path, 'utf8') : undefined
+}
+
+function subdirs(dir: string) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((name) => !name.startsWith('.') && statSync(join(dir, name)).isDirectory())
+    .sort()
+}
+
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
+class Problems {
+  errors: string[] = []
+  warnings: string[] = []
+  err(where: string, msg: string) {
+    this.errors.push(`${where}: ${msg}`)
+  }
+  warn(where: string, msg: string) {
+    this.warnings.push(`${where}: ${msg}`)
+  }
+}
+
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string')
+}
+
+function parseParams(where: string, raw: unknown, report: Problems, label: string): Param[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    report.err(where, `${label} must be a list of { name, type }`)
+    return []
+  }
+  return raw.map((p, i) => {
+    const name = (p as Param)?.name
+    const type = (p as Param)?.type
+    if (typeof name !== 'string' || !IDENT_RE.test(name)) report.err(where, `${label}[${i}].name is not a valid identifier`)
+    if (typeof type !== 'string' || !type.trim()) report.err(where, `${label}[${i}].type is required (quote it in YAML, e.g. "number[]")`)
+    return { name: String(name), type: String(type) }
+  })
+}
+
+// ---------- Problems ----------
+
+async function buildProblem(dir: string, patternId: string, root: string, report: Problems): Promise<ProblemData | null> {
+  const slug = dir.split('/').pop()!
+  const where = relative(root, dir)
+  const errorsBefore = report.errors.length
+
+  if (!SLUG_RE.test(slug)) report.err(where, 'folder name must be kebab-case')
+
+  const problemMd = readIf(join(dir, 'problem.md'))
+  const editorialMd = readIf(join(dir, 'editorial.md'))
+  const solutionTs = readIf(join(dir, 'solution.ts'))
+  const testsJson = readIf(join(dir, 'tests.json'))
+  const checkerTs = readIf(join(dir, 'checker.ts'))
+  const bruteTs = readIf(join(dir, 'brute.ts'))
+  for (const [file, content] of Object.entries({ 'problem.md': problemMd, 'editorial.md': editorialMd, 'solution.ts': solutionTs, 'tests.json': testsJson })) {
+    if (!content?.trim()) report.err(where, `missing ${file}`)
+  }
+  if (!problemMd || !editorialMd || !solutionTs || !testsJson) return null
+
+  const { data: fm, content: body } = matter(problemMd)
+
+  if (typeof fm.title !== 'string' || !fm.title.trim()) report.err(where, 'title is required')
+  if (!DIFFICULTIES.includes(fm.difficulty)) report.err(where, `difficulty must be one of ${DIFFICULTIES.join(', ')}`)
+  if (typeof fm.order !== 'number') report.err(where, 'order (number) is required')
+  const lists = fm.lists ?? []
+  if (!isStringArray(lists) || lists.some((l) => !(LISTS as readonly string[]).includes(l)))
+    report.err(where, `lists must be a subset of ${LISTS.join(', ')}`)
+  const tags = fm.tags ?? []
+  if (!isStringArray(tags)) report.err(where, 'tags must be a list of strings')
+  const hints = fm.hints ?? []
+  if (!isStringArray(hints) || hints.length < 1 || hints.length > 3) report.err(where, 'hints must be a list of 1-3 strings')
+  if (fm.complexity && (typeof fm.complexity.time !== 'string' || typeof fm.complexity.space !== 'string'))
+    report.err(where, 'complexity must be { time, space } strings')
+  if (fm.leetcode !== undefined && (typeof fm.leetcode !== 'string' || !SLUG_RE.test(fm.leetcode)))
+    report.err(where, 'leetcode must be the kebab-case LeetCode slug')
+
+  const kind = fm.kind ?? 'function'
+  if (kind !== 'function' && kind !== 'class') report.err(where, 'kind must be function or class')
+  const name = kind === 'class' ? fm.class : fm.function
+  if (typeof name !== 'string' || !IDENT_RE.test(name)) report.err(where, kind === 'class' ? 'class name is required' : 'function name is required')
+
+  const compare: CompareMode = fm.compare ?? 'exact'
+  if (!COMPARE_MODES.includes(compare)) report.err(where, `compare must be one of ${COMPARE_MODES.join(', ')}`)
+  if (compare === 'checker' && !checkerTs) report.err(where, 'compare: checker requires checker.ts')
+
+  const params = parseParams(where, fm.params, report, 'params')
+  let methods: MethodSig[] | undefined
+  if (kind === 'class') {
+    if (!Array.isArray(fm.methods) || fm.methods.length === 0) report.err(where, 'class problems need methods')
+    methods = (fm.methods ?? []).map((m: MethodSig, i: number) => {
+      if (typeof m?.name !== 'string' || !IDENT_RE.test(m.name)) report.err(where, `methods[${i}].name invalid`)
+      if (typeof m?.returns !== 'string') report.err(where, `methods[${i}].returns is required (use "void")`)
+      return { name: m?.name, params: parseParams(where, m?.params, report, `methods[${i}].params`), returns: m?.returns ?? 'void' }
+    })
+  } else if (typeof fm.returns !== 'string' && fm.mutates === undefined) {
+    report.err(where, 'returns is required (or mutates: <param index> for in-place problems)')
+  }
+  if (fm.mutates !== undefined && (typeof fm.mutates !== 'number' || !params[fm.mutates]))
+    report.err(where, 'mutates must be the index of a param')
+
+  const spec: RunSpec = {
+    kind,
+    name,
+    params,
+    returns: fm.returns ?? 'void',
+    ...(methods ? { methods } : {}),
+    ...(fm.mutates !== undefined ? { mutates: fm.mutates } : {}),
+    compare,
+  }
+
+  if (!/##\s+Constraints/i.test(body)) report.err(where, 'problem.md needs a "## Constraints" section')
+  if (/###?\s+Example/i.test(body)) report.err(where, 'do not write examples in problem.md; they are generated from sample tests')
+
+  // Tests
+  let tests: { sample: TestCase[]; hidden: TestCase[] } = { sample: [], hidden: [] }
+  try {
+    tests = JSON.parse(testsJson)
+  } catch (e) {
+    report.err(where, `tests.json is not valid JSON: ${(e as Error).message}`)
+  }
+  if (!Array.isArray(tests.sample) || tests.sample.length < 2) report.err(where, 'tests.json needs at least 2 sample tests')
+  if (!Array.isArray(tests.hidden) || tests.hidden.length < 6) report.err(where, 'tests.json needs at least 6 hidden tests')
+  const all = [...(tests.sample ?? []), ...(tests.hidden ?? [])]
+  all.forEach((t, i) => {
+    if (kind === 'class') {
+      const c = t as ClassTest
+      if (!isStringArray(c.ops) || !Array.isArray(c.args) || c.ops.length !== c.args.length)
+        report.err(where, `test ${i}: class tests need ops[] and args[] of equal length`)
+      else if (c.ops[0] !== name) report.err(where, `test ${i}: first op must be the constructor "${name}"`)
+    } else {
+      const f = t as FunctionTest
+      if (!Array.isArray(f.args) || f.args.length !== params.length)
+        report.err(where, `test ${i}: args must be an array with one entry per param (${params.length})`)
+    }
+  })
+  ;(tests.sample ?? []).forEach((t, i) => {
+    if (!('expected' in t)) report.err(where, `sample ${i}: write the hand-computed "expected" for every sample test`)
+  })
+  const seen = new Set<string>()
+  all.forEach((t, i) => {
+    const k = JSON.stringify(kind === 'class' ? [(t as ClassTest).ops, (t as ClassTest).args] : (t as FunctionTest).args)
+    if (seen.has(k)) report.warn(where, `test ${i} duplicates an earlier test`)
+    seen.add(k)
+  })
+
+  if (report.errors.length > errorsBefore) return null
+
+  for (const [file, src] of Object.entries({ 'solution.ts': solutionTs, 'checker.ts': checkerTs, 'brute.ts': bruteTs })) {
+    if (src && /\b(private|public|protected|readonly)\s+\w/.test(src))
+      report.err(where, `${file}: don't use private/public/protected/readonly — they strip to awkward JS; declare fields explicitly`)
+    if (src && /^\s*(export|import)\b/m.test(src)) report.err(where, `${file}: no import/export; just declare the function or class`)
+  }
+  if (report.errors.length > errorsBefore) return null
+
+  // Run the reference solution to compute expected outputs.
+  let solutionJs = ''
+  let checker: Checker | undefined
+  let checkerJs: string | undefined
+  try {
+    solutionJs = stripTypes(solutionTs)
+    if (checkerTs) {
+      checkerJs = stripTypes(checkerTs)
+      checker = loadEntry(checkerJs, 'check') as Checker
+    }
+  } catch (e) {
+    report.err(where, `could not compile solution/checker: ${(e as Error).message}`)
+    return null
+  }
+  let entry: unknown
+  try {
+    entry = loadEntry(solutionJs, name)
+  } catch (e) {
+    report.err(where, `solution.ts: ${(e as Error).message}`)
+    return null
+  }
+  let brute: unknown
+  if (bruteTs) {
+    try {
+      brute = loadEntry(stripTypes(bruteTs), name)
+    } catch (e) {
+      report.err(where, `brute.ts: ${(e as Error).message}`)
+    }
+  }
+
+  const finalize = async (t: TestCase, label: string): Promise<TestCase | null> => {
+    const args = kind === 'class' ? [] : (t as FunctionTest).args
+    let out: unknown
+    const started = performance.now()
+    try {
+      out = await runCase(spec, entry, t)
+    } catch (e) {
+      report.err(where, `${label}: reference solution threw: ${(e as Error).message}`)
+      return null
+    }
+    const ms = performance.now() - started
+    if (ms > 1500) report.warn(where, `${label}: reference solution took ${Math.round(ms)}ms; keep tests small enough to run in the browser`)
+
+    if ('expected' in t && t.expected !== undefined) {
+      const reason = compareOutput(compare, out, t.expected, args, checker)
+      if (reason) report.err(where, `${label}: hand-written expected ${formatValue(t.expected)} but solution returned ${formatValue(out)} (${reason})`)
+    }
+    if (compare === 'checker') {
+      const reason = compareOutput('checker', out, undefined, args, checker)
+      if (reason) report.err(where, `${label}: checker rejected the reference solution's output: ${reason}`)
+      // The hand-written sample is what users see as the example output, so
+      // it must be a valid answer in its own right.
+      if ('expected' in t && t.expected !== undefined) {
+        const sampleReason = compareOutput('checker', t.expected, undefined, args, checker)
+        if (sampleReason) report.err(where, `${label}: checker rejected the hand-written expected ${formatValue(t.expected)}: ${sampleReason}`)
+      }
+    }
+    if (brute) {
+      try {
+        const b = await runCase(spec, brute, t)
+        const reason = compareOutput(compare, b, out, args, checker)
+        if (reason) report.err(where, `${label}: brute.ts returned ${formatValue(b)} but solution returned ${formatValue(out)}`)
+      } catch (e) {
+        report.err(where, `${label}: brute.ts threw: ${(e as Error).message}`)
+      }
+    }
+    return { ...t, expected: 'expected' in t && t.expected !== undefined && compare === 'checker' ? t.expected : out } as TestCase
+  }
+
+  const sample: TestCase[] = []
+  for (const [i, t] of tests.sample.entries()) {
+    const r = await finalize(t, `sample ${i}`)
+    if (r) sample.push(r)
+  }
+  const hidden: TestCase[] = []
+  for (const [i, t] of tests.hidden.entries()) {
+    const r = await finalize(t, `hidden ${i}`)
+    if (r) hidden.push(r)
+  }
+  if (report.errors.length > errorsBefore) return null
+
+  // Render statement with generated examples between description and constraints.
+  const [desc, ...rest] = body.split(/(?=^##\s+Constraints)/im)
+  const examplesHtml = sample
+    .map((t, i) => {
+      const lines = `<span class="ex-k">Input</span>\n${escapeHtml(formatArgs(spec, t))}\n<span class="ex-k">Output</span>\n${escapeHtml(formatValue(t.expected))}`
+      const explain = t.explain ? `<p class="ex-explain">${escapeHtml(t.explain)}</p>` : ''
+      return `<figure class="example"><figcaption>Example ${i + 1}</figcaption><pre>${lines}</pre>${explain}</figure>`
+    })
+    .join('\n')
+  const statementHtml = (await renderMarkdown(desc)) + `\n<div class="examples">${examplesHtml}</div>\n` + (await renderMarkdown(rest.join('')))
+
+  const solutionJsPretty = stripTypes(solutionTs)
+  return {
+    slug,
+    title: fm.title,
+    difficulty: fm.difficulty,
+    pattern: patternId,
+    order: fm.order,
+    lists,
+    tags,
+    spec,
+    leetcode: fm.leetcode,
+    hints,
+    complexity: fm.complexity,
+    statementHtml,
+    editorialHtml: await renderMarkdown(editorialMd),
+    solution: {
+      ts: solutionTs.trim() + '\n',
+      js: solutionJsPretty,
+      tsHtml: await highlight(solutionTs.trim(), 'ts'),
+      jsHtml: await highlight(solutionJsPretty.trim(), 'js'),
+    },
+    starter: { ts: starterCode(spec, 'ts'), js: starterCode(spec, 'js') },
+    ...(checkerJs ? { checker: checkerJs } : {}),
+    tests: { sample, hidden },
+  }
+}
+
+// ---------- Articles ----------
+
+function readingMinutes(md: string) {
+  return Math.max(1, Math.round(md.split(/\s+/).length / 220))
+}
+
+function tocFrom(html: string) {
+  return [...html.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map((m) => ({ id: m[1], text: m[2].replace(/<[^>]+>/g, '') }))
+}
+
+// ---------- Orchestration ----------
+
+export interface BuildResult {
+  manifest: Manifest
+  patternArticles: Record<string, string> // pattern id -> cheat sheet html
+  problems: ProblemData[]
+  articles: ArticleData[]
+  errors: string[]
+  warnings: string[]
+}
+
+export async function buildContent(root: string, opts: { only?: string[] } = {}): Promise<BuildResult> {
+  const report = new Problems()
+  const inScope = (path: string) => !opts.only?.length || opts.only.some((o) => path.startsWith(o) || o.startsWith(path))
+
+  const patterns: PatternMeta[] = []
+  const problems: ProblemData[] = []
+  const patternArticles: Record<string, string> = {}
+  const dsaRoot = join(root, 'content', 'dsa')
+
+  for (const patternId of subdirs(dsaRoot)) {
+    const pdir = join(dsaRoot, patternId)
+    const where = relative(root, pdir)
+    if (!inScope(where)) continue
+    const pmd = readIf(join(pdir, '_pattern.md'))
+    if (!pmd) {
+      report.err(where, 'missing _pattern.md')
+      continue
+    }
+    const { data, content } = matter(pmd)
+    if (typeof data.title !== 'string' || typeof data.order !== 'number' || typeof data.summary !== 'string')
+      report.err(where, '_pattern.md needs title, order (number), summary')
+    patternArticles[patternId] = await renderMarkdown(content)
+    const before = problems.length
+    for (const slug of subdirs(pdir)) {
+      const dir = join(pdir, slug)
+      if (!inScope(relative(root, dir))) continue
+      const p = await buildProblem(dir, patternId, root, report)
+      if (p) problems.push(p)
+    }
+    patterns.push({ id: patternId, title: data.title, order: data.order, summary: data.summary, problemCount: problems.length - before })
+  }
+
+  const slugCount = new Map<string, number>()
+  for (const p of problems) slugCount.set(p.slug, (slugCount.get(p.slug) ?? 0) + 1)
+  for (const [slug, n] of slugCount) if (n > 1) report.err('content/dsa', `duplicate problem slug ${slug}`)
+
+  const tracks: TrackMeta[] = []
+  const articles: ArticleData[] = []
+  const artRoot = join(root, 'content', 'articles')
+  for (const trackId of subdirs(artRoot)) {
+    const tdir = join(artRoot, trackId)
+    const where = relative(root, tdir)
+    if (!inScope(where)) continue
+    const tmd = readIf(join(tdir, '_track.md'))
+    if (!tmd) {
+      report.err(where, 'missing _track.md')
+      continue
+    }
+    const { data: td } = matter(tmd)
+    if (typeof td.title !== 'string' || typeof td.order !== 'number' || typeof td.summary !== 'string')
+      report.err(where, '_track.md needs title, order (number), summary')
+    tracks.push({ id: trackId, title: td.title, order: td.order, summary: td.summary })
+    for (const file of readdirSync(tdir).filter((f) => f.endsWith('.md') && !f.startsWith('_')).sort()) {
+      const slug = file.replace(/\.md$/, '')
+      const fwhere = `${where}/${file}`
+      if (!SLUG_RE.test(slug)) report.err(fwhere, 'file name must be kebab-case')
+      const { data, content } = matter(readFileSync(join(tdir, file), 'utf8'))
+      if (typeof data.title !== 'string' || typeof data.order !== 'number' || typeof data.summary !== 'string') {
+        report.err(fwhere, 'needs title, order (number), summary')
+        continue
+      }
+      const html = await renderMarkdown(content)
+      articles.push({ slug, title: data.title, track: trackId, order: data.order, summary: data.summary, readMinutes: readingMinutes(content), html, toc: tocFrom(html) })
+    }
+  }
+
+  const articleSlugs = new Set<string>()
+  for (const a of articles) {
+    if (articleSlugs.has(a.slug)) report.err('content/articles', `duplicate article slug ${a.slug}`)
+    articleSlugs.add(a.slug)
+  }
+
+  const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order
+  patterns.sort(byOrder)
+  tracks.sort(byOrder)
+  const patternIndex = new Map(patterns.map((p, i) => [p.id, i]))
+  problems.sort((a, b) => patternIndex.get(a.pattern)! - patternIndex.get(b.pattern)! || a.order - b.order)
+  const trackIndex = new Map(tracks.map((t, i) => [t.id, i]))
+  articles.sort((a, b) => trackIndex.get(a.track)! - trackIndex.get(b.track)! || a.order - b.order)
+
+  const manifest: Manifest = {
+    patterns,
+    problems: problems.map(({ slug, title, difficulty, pattern, order, lists, tags }) => ({ slug, title, difficulty, pattern, order, lists, tags })),
+    tracks,
+    articles: articles.map(({ slug, title, track, order, summary, readMinutes }) => ({ slug, title, track, order, summary, readMinutes })),
+  }
+  return { manifest, patternArticles, problems, articles, errors: report.errors, warnings: report.warnings }
+}
+
+export function writeGenerated(outDir: string, result: BuildResult) {
+  rmSync(outDir, { recursive: true, force: true })
+  mkdirSync(join(outDir, 'problems'), { recursive: true })
+  mkdirSync(join(outDir, 'articles'), { recursive: true })
+  mkdirSync(join(outDir, 'patterns'), { recursive: true })
+  writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(result.manifest))
+  for (const [id, html] of Object.entries(result.patternArticles))
+    writeFileSync(join(outDir, 'patterns', `${id}.json`), JSON.stringify({ id, html }))
+  for (const p of result.problems) writeFileSync(join(outDir, 'problems', `${p.slug}.json`), JSON.stringify(p))
+  for (const a of result.articles) writeFileSync(join(outDir, 'articles', `${a.slug}.json`), JSON.stringify(a))
+}

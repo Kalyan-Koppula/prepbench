@@ -1,7 +1,95 @@
 @import 'tailwindcss';
 
+/* Dark mode follows [data-theme] on <html>, set before paint by index.html. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ---------- Tokens ----------
+   "Squared notebook": cool paper, fountain-pen ink, one highlighter.
+   Ink blue marks progress; highlighter yellow marks what's due. */
 :root {
-  color-scheme: light dark;
+  --paper: #f7f8fa;
+  --raised: #ffffff;
+  --sunken: #eef0f4;
+  --ink: #18202f;
+  --graphite: #586173;
+  --faint: #8a93a5;
+  --rule: #dde1e8;
+  --rule-strong: #c5cbd6;
+  --accent: #2a44c9;
+  --accent-soft: #dfe4fb;
+  --accent-ink: #ffffff;
+  --mark: #ffe45c;
+  --mark-ink: #3a3000;
+  --easy: #13795b;
+  --medium: #9a5a00;
+  --hard: #b42343;
+  --pass: #13795b;
+  --fail: #b42343;
+  --grid-line: rgb(42 68 201 / 0.06);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --paper: #0f1420;
+  --raised: #161c2a;
+  --sunken: #0b0f19;
+  --ink: #e6e9f0;
+  --graphite: #a2abbd;
+  --faint: #6f7a90;
+  --rule: #262f44;
+  --rule-strong: #36415a;
+  --accent: #8fa2ff;
+  --accent-soft: #1f2a52;
+  --accent-ink: #0f1420;
+  --mark: #e9d44c;
+  --mark-ink: #2a2300;
+  --easy: #4cc59a;
+  --medium: #e0a245;
+  --hard: #f27390;
+  --pass: #4cc59a;
+  --fail: #f27390;
+  --grid-line: rgb(143 162 255 / 0.05);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --color-paper: var(--paper);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --color-easy: var(--easy);
+  --color-medium: var(--medium);
+  --color-hard: var(--hard);
+  --color-pass: var(--pass);
+  --color-fail: var(--fail);
+}
+
+/* Older pages use Tailwind's neutral scale; retint it to the ink-blue greys
+   so they sit inside the new palette without a rewrite. */
+@theme {
+  --color-neutral-50: #f7f8fa;
+  --color-neutral-100: #eef0f4;
+  --color-neutral-200: #dde1e8;
+  --color-neutral-300: #c5cbd6;
+  --color-neutral-400: #8a93a5;
+  --color-neutral-500: #677085;
+  --color-neutral-600: #4b5366;
+  --color-neutral-700: #363d4e;
+  --color-neutral-800: #222a3b;
+  --color-neutral-900: #18202f;
+  --color-neutral-950: #0f1420;
 }
 
 html,
@@ -12,10 +100,197 @@ body,
 
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
 code,
-pre {
-  font-family: ui-monospace, Consolas, 'SF Mono', monospace;
+pre,
+kbd {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+::selection {
+  background: var(--mark);
+  color: var(--mark-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Squared-notebook ground, used only behind the home board. */
+.graph-paper {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: -1px -1px;
+}
+
+/* ---------- Shiki (dual theme via CSS variables) ---------- */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+  background-color: transparent !important;
+}
+[data-theme='dark'] .shiki,
+[data-theme='dark'] .shiki span {
+  color: var(--shiki-dark);
+}
+
+/* ---------- Long-form text: statements, editorials, articles ---------- */
+.prose {
+  color: var(--ink);
+  max-width: 72ch;
+  font-size: 15.5px;
+  line-height: 1.7;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose table,
+.prose pre,
+.prose blockquote {
+  margin: 0.9em 0;
+}
+.prose h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 2em 0 0.6em;
+  scroll-margin-top: 80px;
+}
+.prose h3 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin: 1.6em 0 0.4em;
+  scroll-margin-top: 80px;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.3em;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li {
+  margin: 0.3em 0;
+}
+.prose li::marker {
+  color: var(--faint);
+}
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose strong {
+  font-weight: 650;
+}
+.prose :not(pre) > code {
+  font-size: 0.86em;
+  background: var(--sunken);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.08em 0.35em;
+  white-space: break-spaces;
+}
+.prose pre {
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--sunken) !important;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  display: block;
+  overflow-x: auto;
+}
+.prose th,
+.prose td {
+  border-bottom: 1px solid var(--rule);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font-weight: 650;
+  border-bottom-color: var(--rule-strong);
+}
+.prose blockquote {
+  border-left: 3px solid var(--mark);
+  padding-left: 1em;
+  color: var(--graphite);
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2em 0;
+}
+
+/* Generated examples inside problem statements */
+.prose .examples {
+  display: grid;
+  gap: 12px;
+  margin: 1.4em 0;
+}
+.prose .example {
+  margin: 0;
+}
+.prose .example figcaption {
+  font-weight: 650;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.prose .example pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.prose .example .ex-k {
+  color: var(--faint);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+}
+.prose .ex-explain {
+  font-size: 14px;
+  color: var(--graphite);
+  margin: 6px 0 0;
+}
+
+.solution-code pre {
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--sunken) !important;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
 }

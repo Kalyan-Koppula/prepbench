@@ -1,0 +1,110 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { Difficulty } from '../lib/contentTypes'
+import type { ProblemRecord } from '../dsa/progress'
+import { isDue } from '../dsa/progress'
+
+export function cx(...parts: (string | false | null | undefined)[]) {
+  return parts.filter(Boolean).join(' ')
+}
+
+const difficultyClass: Record<Difficulty, string> = {
+  Easy: 'text-easy',
+  Medium: 'text-medium',
+  Hard: 'text-hard',
+}
+
+export function DifficultyText({ value, className }: { value: Difficulty; className?: string }) {
+  return <span className={cx('font-medium', difficultyClass[value], className)}>{value}</span>
+}
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'mark'
+const variantClass: Record<Variant, string> = {
+  primary: 'bg-accent text-accent-ink hover:brightness-110 disabled:opacity-50',
+  secondary: 'border border-rule-strong bg-raised text-ink hover:border-graphite disabled:opacity-50',
+  ghost: 'text-graphite hover:text-ink hover:bg-sunken disabled:opacity-50',
+  mark: 'bg-mark text-mark-ink hover:brightness-95',
+}
+
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cx(
+        'inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[filter,border-color,background-color] disabled:cursor-not-allowed',
+        size === 'sm' ? 'h-7 px-2.5 text-[13px]' : 'h-9 px-3.5 text-sm',
+        variantClass[variant],
+        className,
+      )}
+    />
+  )
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border border-rule-strong bg-raised px-1 text-[11px] leading-4 text-graphite">{children}</kbd>
+  )
+}
+
+export type Status = 'todo' | 'attempted' | 'solved' | 'due'
+
+export function statusOf(r: ProblemRecord | undefined, now = Date.now()): Status {
+  if (!r) return 'todo'
+  if (r.status === 'solved') return isDue(r, now) ? 'due' : 'solved'
+  return 'attempted'
+}
+
+const statusLabel: Record<Status, string> = {
+  todo: 'Not started',
+  attempted: 'Attempted',
+  solved: 'Solved',
+  due: 'Due for review',
+}
+
+// The same square used on the home board, so status reads the same everywhere.
+export function StatusSquare({ status, className }: { status: Status; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={statusLabel[status]}
+      title={statusLabel[status]}
+      className={cx(
+        'inline-block size-3 shrink-0 rounded-[2px]',
+        status === 'todo' && 'border border-rule-strong',
+        status === 'attempted' && 'border border-accent bg-accent-soft',
+        status === 'solved' && 'bg-accent',
+        status === 'due' && 'bg-mark ring-1 ring-mark-ink/30',
+        className,
+      )}
+    />
+  )
+}
+
+export function ProgressBar({ value, total, className }: { value: number; total: number; className?: string }) {
+  const pct = total ? Math.round((value / total) * 100) : 0
+  return (
+    <div
+      className={cx('h-1 overflow-hidden rounded-full bg-sunken', className)}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={value}
+    >
+      <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+    </div>
+  )
+}
+
+export function Spinner({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="flex items-center gap-2 p-8 text-sm text-graphite" role="status">
+      <span className="size-3 animate-pulse rounded-[2px] bg-accent" />
+      {label}…
+    </div>
+  )
+}

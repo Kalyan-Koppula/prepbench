@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "prepbench",
+  "compatibility_date": "2026-11-16",
+  // Static SPA: every unknown path serves index.html so client routes work.
+  "assets": {
+    "not_found_handling": "single-page-application"
+  }
+}

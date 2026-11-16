@@ -48,7 +48,7 @@ export default function QuestionDetail() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
         <p className="text-neutral-500 dark:text-neutral-400">Question not found.</p>
-        <Link to="/questions" className="mt-2 inline-block text-sm text-neutral-900 underline dark:text-neutral-100">
+        <Link to="/frontend/questions" className="mt-2 inline-block text-sm text-neutral-900 underline dark:text-neutral-100">
           Back to questions
         </Link>
       </div>
@@ -57,7 +57,7 @@ export default function QuestionDetail() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <Link to="/questions" className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
+      <Link to="/frontend/questions" className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
         ← Questions
       </Link>
 
