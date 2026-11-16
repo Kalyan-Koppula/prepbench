@@ -4,6 +4,7 @@ export type Theme = 'light' | 'dark'
 const listeners = new Set<() => void>()
 
 function current(): Theme {
+  if (typeof document === 'undefined') return 'light'
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 }
 

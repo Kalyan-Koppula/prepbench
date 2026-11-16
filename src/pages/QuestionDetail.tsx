@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import QuestionWorkspace from '../components/QuestionWorkspace'
-import { questions } from '../content/questions'
+import { ClientOnly, Link } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import ExerciseWorkspace from '../components/ExerciseWorkspace'
+import { Spinner } from '../components/ui'
+import type { Question } from '../content/questions'
 import { getChecked, toggleChecked } from '../lib/checklist'
+import { questionProgress } from '../lib/progress'
 
 function ChecklistSection({
   title,
@@ -15,7 +17,9 @@ function ChecklistSection({
   prefix: string
   items: string[]
 }) {
-  const [checked, setChecked] = useState(() => getChecked(questionId))
+  // Loaded after mount: the prerendered HTML can't know what's ticked.
+  const [checked, setChecked] = useState(() => new Set<string>())
+  useEffect(() => setChecked(getChecked(questionId)), [questionId])
 
   return (
     <section className="mt-6">
@@ -40,20 +44,7 @@ function ChecklistSection({
   )
 }
 
-export default function QuestionDetail() {
-  const { id } = useParams<{ id: string }>()
-  const question = questions.find((q) => q.id === id)
-
-  if (!question) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <p className="text-neutral-500 dark:text-neutral-400">Question not found.</p>
-        <Link to="/frontend/questions" className="mt-2 inline-block text-sm text-neutral-900 underline dark:text-neutral-100">
-          Back to questions
-        </Link>
-      </div>
-    )
-  }
+export default function QuestionDetail({ question }: { question: Question }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -79,7 +70,9 @@ export default function QuestionDetail() {
       </div>
 
       <div className="mt-8">
-        <QuestionWorkspace key={question.id} question={question} />
+        <ClientOnly fallback={<Spinner label="Loading workspace" />}>
+          <ExerciseWorkspace key={question.id} exercise={question} store={questionProgress} />
+        </ClientOnly>
       </div>
     </div>
   )

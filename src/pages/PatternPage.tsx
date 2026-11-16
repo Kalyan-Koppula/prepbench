@@ -1,23 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { DifficultyText, ProgressBar, Spinner, StatusSquare, statusOf } from '../components/ui'
+import { Link } from '@tanstack/react-router'
+import { DifficultyText, ProgressBar, StatusSquare, statusOf } from '../components/ui'
 import { useDsaProgress } from '../dsa/progress'
-import { loadPatternSheet, manifest, patternsById, problemsInPattern } from '../lib/content'
+import { manifest, patternsById, problemsInPattern } from '../lib/content'
 
-export default function PatternPage() {
-  const { id = '' } = useParams()
+export default function PatternPage({ id, html }: { id: string; html: string }) {
   const pattern = patternsById.get(id)
-  const [html, setHtml] = useState<string | null>(null)
   const progress = useDsaProgress()
-
-  useEffect(() => {
-    let live = true
-    setHtml(null)
-    loadPatternSheet(id).then((h) => live && setHtml(h ?? ''))
-    return () => {
-      live = false
-    }
-  }, [id])
 
   if (!pattern) {
     return (
@@ -46,7 +34,7 @@ export default function PatternPage() {
         <p className="mt-1 max-w-2xl text-graphite">{pattern.summary}</p>
       </header>
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <article className="prose min-w-0">{html === null ? <Spinner /> : <div dangerouslySetInnerHTML={{ __html: html }} />}</article>
+        <article className="prose min-w-0" dangerouslySetInnerHTML={{ __html: html }} />
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold">Problems</h2>
@@ -58,7 +46,7 @@ export default function PatternPage() {
           <ol className="mt-3">
             {problems.map((p) => (
               <li key={p.slug}>
-                <Link to={`/problems/${p.slug}`} className="group flex items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-sunken">
+                <Link to="/problems/$slug" params={{ slug: p.slug }} className="group flex items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-sunken">
                   <StatusSquare status={statusOf(progress[p.slug])} />
                   <span className="min-w-0 flex-1 truncate group-hover:text-accent">{p.title}</span>
                   <DifficultyText value={p.difficulty} className="text-xs" />
@@ -68,14 +56,14 @@ export default function PatternPage() {
           </ol>
           <nav className="mt-6 flex justify-between gap-4 border-t border-rule pt-4 text-sm" aria-label="Patterns">
             {prev ? (
-              <Link to={`/problems/patterns/${prev.id}`} className="text-graphite hover:text-accent">
+              <Link to="/problems/patterns/$id" params={{ id: prev.id }} className="text-graphite hover:text-accent">
                 Previous: {prev.title}
               </Link>
             ) : (
               <span />
             )}
             {next && (
-              <Link to={`/problems/patterns/${next.id}`} className="text-right text-graphite hover:text-accent">
+              <Link to="/problems/patterns/$id" params={{ id: next.id }} className="text-right text-graphite hover:text-accent">
                 Next: {next.title}
               </Link>
             )}

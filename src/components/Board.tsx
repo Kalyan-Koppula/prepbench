@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 import { manifest, problemsInPattern } from '../lib/content'
 import type { ProblemRecord } from '../dsa/progress'
 import { cx, statusOf, type Status } from './ui'
@@ -22,7 +22,7 @@ export default function Board({ progress }: { progress: Record<string, ProblemRe
         return (
           <div key={pattern.id} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 text-sm leading-5">
-              <Link to={`/problems/patterns/${pattern.id}`} className="truncate font-medium text-ink hover:text-accent">
+              <Link to="/problems/patterns/$id" params={{ id: pattern.id }} className="truncate font-medium text-ink hover:text-accent">
                 {pattern.title}
               </Link>
               <span className="shrink-0 tabular-nums text-graphite">
@@ -35,7 +35,8 @@ export default function Board({ progress }: { progress: Record<string, ProblemRe
                 return (
                   <li key={p.slug}>
                     <Link
-                      to={`/problems/${p.slug}`}
+                      to="/problems/$slug"
+                      params={{ slug: p.slug }}
                       title={`${p.title} · ${p.difficulty}`}
                       aria-label={`${p.title}, ${p.difficulty}, ${status === 'todo' ? 'not started' : status}`}
                       className={cx('block size-[14px] rounded-[2px] transition-colors', cellClass[status])}

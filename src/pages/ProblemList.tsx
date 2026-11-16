@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { cx, DifficultyText, ProgressBar, StatusSquare, statusOf, type Status } from '../components/ui'
 import { useDsaProgress } from '../dsa/progress'
 import { LIST_LABELS, manifest } from '../lib/content'
@@ -35,17 +35,15 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 
 export default function ProblemList() {
   const progress = useDsaProgress()
-  const [params, setParams] = useSearchParams()
+  const search = useSearch({ from: '/problems/' })
+  const navigate = useNavigate({ from: '/problems/' })
   const [query, setQuery] = useState('')
-  const difficulty = (params.get('difficulty') ?? 'all') as Difficulty | 'all'
-  const list = params.get('list') ?? 'all'
-  const status = (params.get('status') ?? 'all') as Status | 'all'
+  const difficulty = (search.difficulty ?? 'all') as Difficulty | 'all'
+  const list = search.list ?? 'all'
+  const status = (search.status ?? 'all') as Status | 'all'
 
-  const setParam = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value === 'all') next.delete(key)
-    else next.set(key, value)
-    setParams(next, { replace: true })
+  const setParam = (key: 'difficulty' | 'list' | 'status', value: string) => {
+    navigate({ search: (prev) => ({ ...prev, [key]: value === 'all' ? undefined : value }), replace: true })
   }
 
   const now = Date.now()
@@ -123,7 +121,7 @@ export default function ProblemList() {
               <div className="flex items-end justify-between gap-4 border-b border-rule-strong pb-2">
                 <div className="min-w-0">
                   <h2 id={`h-${pattern.id}`} className="text-lg font-bold tracking-tight">
-                    <Link to={`/problems/patterns/${pattern.id}`} className="hover:text-accent">
+                    <Link to="/problems/patterns/$id" params={{ id: pattern.id }} className="hover:text-accent">
                       {pattern.title}
                     </Link>
                   </h2>
@@ -137,7 +135,7 @@ export default function ProblemList() {
               <ul>
                 {rows.map((p) => (
                   <li key={p.slug} className="border-b border-rule last:border-0">
-                    <Link to={`/problems/${p.slug}`} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
+                    <Link to="/problems/$slug" params={{ slug: p.slug }} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
                       <StatusSquare status={statusOf(progress[p.slug], now)} />
                       <span className="min-w-0 flex-1 truncate font-medium group-hover:text-accent">{p.title}</span>
                       <span className="hidden gap-1.5 md:flex">

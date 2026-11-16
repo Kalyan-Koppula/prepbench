@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { queueDelete, queuePush, registerStore } from '../lib/sync'
 
 // Per-problem practice record, persisted in localStorage. Review scheduling is
 // a small fixed-ladder spaced repetition: each clean solve moves a problem up
@@ -31,9 +32,11 @@ type Store = Record<string, ProblemRecord>
 
 let cache: Store | null = null
 const listeners = new Set<() => void>()
+const EMPTY: Store = {}
 
 function read(): Store {
   if (cache) return cache
+  if (typeof localStorage === 'undefined') return EMPTY
   try {
     cache = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Store
   } catch {
@@ -67,8 +70,19 @@ function subscribe(l: () => void) {
 }
 
 export function useDsaProgress(): Store {
-  return useSyncExternalStore(subscribe, read, read)
+  return useSyncExternalStore(subscribe, read, () => EMPTY)
 }
+
+registerStore({
+  kind: 'dsa',
+  snapshot: () => read(),
+  applyRemote(rows) {
+    write({ ...read(), ...(rows as Store) })
+  },
+  clear() {
+    write({})
+  },
+})
 
 export function getRecord(slug: string): ProblemRecord | undefined {
   return read()[slug]
@@ -77,7 +91,9 @@ export function getRecord(slug: string): ProblemRecord | undefined {
 function update(slug: string, fn: (r: ProblemRecord) => ProblemRecord) {
   const all = read()
   const base: ProblemRecord = all[slug] ?? { status: 'attempted', code: {}, attempts: 0, lastActivityAt: Date.now() }
-  write({ ...all, [slug]: fn(base) })
+  const next = fn(base)
+  write({ ...all, [slug]: next })
+  queuePush('dsa', slug, next, next.lastActivityAt)
 }
 
 export function saveCode(slug: string, lang: Lang, code: string) {
@@ -140,11 +156,14 @@ export function exportProgress(): string {
 export function importProgress(json: string) {
   const data = JSON.parse(json)
   if (!data || typeof data !== 'object' || typeof data.dsa !== 'object') throw new Error('Not a PrepBench export')
-  write({ ...read(), ...data.dsa })
+  const merged = { ...read(), ...(data.dsa as Store) }
+  write(merged)
+  for (const [slug, r] of Object.entries(data.dsa as Store)) queuePush('dsa', slug, r)
 }
 
 export function resetProblem(slug: string) {
   const all = { ...read() }
   delete all[slug]
   write(all)
+  queueDelete('dsa', slug)
 }

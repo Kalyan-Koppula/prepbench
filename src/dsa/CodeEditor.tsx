@@ -113,6 +113,16 @@ export default function CodeEditor({ path, lang, value, onChange, onRun, onSubmi
         smoothScrolling: true,
         automaticLayout: true,
         fixedOverflowWidgets: true,
+        // No autocomplete: interviews don't have it.
+        quickSuggestions: false,
+        suggestOnTriggerCharacters: false,
+        wordBasedSuggestions: 'off',
+        parameterHints: { enabled: false },
+        inlineSuggest: { enabled: false },
+        snippetSuggestions: 'none',
+        tabCompletion: 'off',
+        acceptSuggestionOnEnter: 'off',
+        suggest: { showWords: false, showSnippets: false },
         scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
       }}
     />

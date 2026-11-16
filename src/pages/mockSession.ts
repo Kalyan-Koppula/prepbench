@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { queuePush, registerStore } from '../lib/sync'
 import { getRecord } from '../dsa/progress'
 import { manifest } from '../lib/content'
 import type { Difficulty, ProblemMeta } from '../lib/contentTypes'
@@ -35,6 +36,7 @@ const MIXES: Record<Mix, Difficulty[]> = {
 
 function read(): MockSession | null {
   if (cache !== undefined) return cache
+  if (typeof localStorage === 'undefined') return null
   try {
     cache = JSON.parse(localStorage.getItem(KEY) ?? 'null')
   } catch {
@@ -61,9 +63,34 @@ export function useMockSession() {
       return () => listeners.delete(l)
     },
     read,
-    read,
+    () => null,
   )
 }
+
+let historyCache: MockSession[] | null = null
+
+function writeHistory(list: MockSession[]) {
+  historyCache = list.sort((a, b) => b.startedAt - a.startedAt).slice(0, 30)
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyCache))
+  } catch {
+    // History is a nice-to-have.
+  }
+}
+
+registerStore({
+  kind: 'mock',
+  snapshot: () => Object.fromEntries(mockHistory().map((s) => [s.id, s])),
+  applyRemote(rows) {
+    const byId = new Map(mockHistory().map((s) => [s.id, s]))
+    for (const s of Object.values(rows) as MockSession[]) byId.set(s.id, s)
+    writeHistory([...byId.values()])
+  },
+  clear() {
+    writeHistory([])
+    write(null)
+  },
+})
 
 function shuffle<T>(arr: T[]) {
   const a = [...arr]
@@ -114,22 +141,22 @@ export function endMock() {
   if (!s || s.endedAt) return
   const ended = { ...s, endedAt: Math.min(Date.now(), s.startedAt + s.minutes * 60_000) }
   write(ended)
-  try {
-    const history = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') as MockSession[]
-    localStorage.setItem(HISTORY_KEY, JSON.stringify([ended, ...history].slice(0, 30)))
-  } catch {
-    // History is a nice-to-have.
-  }
+  writeHistory([ended, ...mockHistory()])
+  queuePush('mock', ended.id, ended, ended.endedAt)
 }
 
 export function clearMock() {
   write(null)
 }
 
+// Cached so it can back useSyncExternalStore without a fresh array per read.
 export function mockHistory(): MockSession[] {
+  if (historyCache) return historyCache
+  if (typeof localStorage === 'undefined') return []
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]')
+    historyCache = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]')
   } catch {
-    return []
+    historyCache = []
   }
+  return historyCache!
 }

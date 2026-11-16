@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { ClientOnly, Link } from '@tanstack/react-router'
 import Split from '../components/Split'
 import { Button, cx, DifficultyText, Kbd, Spinner } from '../components/ui'
 import { LIST_LABELS, patternsById } from '../lib/content'
@@ -91,7 +91,8 @@ function parseFields(problem: ProblemData, fields: CaseFields): TestCase {
 type LeftTab = 'problem' | 'editorial' | 'notes'
 
 function Hints({ problem }: { problem: ProblemData }) {
-  const [shown, setShown] = useState(() => getRecord(problem.slug)?.hintsUsed ?? 0)
+  const [shown, setShown] = useState(0)
+  useEffect(() => setShown(getRecord(problem.slug)?.hintsUsed ?? 0), [problem.slug])
   if (!problem.hints.length) return null
   return (
     <section className="mt-8 border-t border-rule pt-5" aria-labelledby="hints-h">
@@ -123,7 +124,8 @@ function Hints({ problem }: { problem: ProblemData }) {
 }
 
 function Editorial({ problem, unlocked, mock }: { problem: ProblemData; unlocked: boolean; mock: boolean }) {
-  const [lang, setLang] = useState<Lang>(preferredLang)
+  const [lang, setLang] = useState<Lang>('js')
+  useEffect(() => setLang(preferredLang()), [])
   if (mock) {
     return <p className="text-graphite">The editorial is hidden during a mock interview. You'll be able to read it from the summary.</p>
   }
@@ -240,7 +242,7 @@ function StatementPane({ problem, mock }: { problem: ProblemData; mock: boolean 
             <div className="mt-2 mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <DifficultyText value={problem.difficulty} />
               {!mock && pattern && (
-                <Link to={`/problems/patterns/${pattern.id}`} className="text-graphite underline decoration-rule-strong underline-offset-4 hover:text-accent">
+                <Link to="/problems/patterns/$id" params={{ id: pattern.id }} className="text-graphite underline decoration-rule-strong underline-offset-4 hover:text-accent">
                   {pattern.title}
                 </Link>
               )}
@@ -760,13 +762,17 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
 
   const statement = useMemo(() => <StatementPane problem={problem} mock={mock} />, [problem, mock])
 
+  // The editor and console depend on saved code and timers, so they render
+  // only on the client; the statement is in the prerendered HTML.
   if (!wide) {
     return (
       <div>
         {banner}
         <div className="border-b border-rule">{statement}</div>
-        <div className="h-[65vh] border-b border-rule">{editor}</div>
-        <div className="min-h-[40vh]">{consolePane}</div>
+        <ClientOnly fallback={<Spinner label="Loading editor" />}>
+          <div className="h-[65vh] border-b border-rule">{editor}</div>
+          <div className="min-h-[40vh]">{consolePane}</div>
+        </ClientOnly>
       </div>
     )
   }
@@ -782,7 +788,11 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
         max={0.7}
         className="min-h-0 flex-1"
         first={statement}
-        second={<Split direction="column" storageKey="pb-split-editor" initial={0.62} min={0.25} max={0.85} className="h-full" first={editor} second={consolePane} />}
+        second={
+          <ClientOnly fallback={<Spinner label="Loading editor" />}>
+            <Split direction="column" storageKey="pb-split-editor" initial={0.62} min={0.25} max={0.85} className="h-full" first={editor} second={consolePane} />
+          </ClientOnly>
+        }
       />
     </div>
   )

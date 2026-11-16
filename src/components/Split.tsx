@@ -23,7 +23,11 @@ function readFraction(key: string, fallback: number) {
 
 // Two resizable panes. The handle works with pointer drag and arrow keys.
 export default function Split({ direction, storageKey, initial, min = 0.2, max = 0.8, first, second, className }: SplitProps) {
-  const [fraction, setFraction] = useState(() => readFraction(storageKey, initial))
+  const [fraction, setFraction] = useState(initial)
+  // Restore the saved size after hydration so server and client HTML match.
+  useEffect(() => {
+    setFraction(readFraction(storageKey, initial))
+  }, [storageKey, initial])
   const ref = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
   const row = direction === 'row'

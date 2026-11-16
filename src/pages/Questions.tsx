@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 import { questions } from '../content/questions'
-import { getAllProgress, type ProgressStatus } from '../lib/progress'
+import { questionProgress, type ProgressStatus } from '../lib/progress'
 
 const difficultyColor: Record<string, string> = {
   Easy: 'text-emerald-600 dark:text-emerald-400',
@@ -22,11 +21,7 @@ const statusColor: Record<ProgressStatus, string> = {
 }
 
 export default function Questions() {
-  const [progress, setProgress] = useState(getAllProgress())
-
-  useEffect(() => {
-    setProgress(getAllProgress())
-  }, [])
+  const progress = questionProgress.useAll()
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -41,7 +36,8 @@ export default function Questions() {
           return (
             <Link
               key={q.id}
-              to={`/frontend/questions/${q.id}`}
+              to="/frontend/questions/$id"
+              params={{ id: q.id }}
               className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-4 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600"
             >
               <div className="flex items-start justify-between gap-2">

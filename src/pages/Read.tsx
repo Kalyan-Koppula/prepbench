@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Spinner } from '../components/ui'
-import { loadArticle, manifest, tracksById } from '../lib/content'
+import { Link } from '@tanstack/react-router'
+import { manifest, tracksById } from '../lib/content'
 import type { ArticleData } from '../lib/contentTypes'
 
 export function ReadIndex() {
@@ -23,7 +21,7 @@ export function ReadIndex() {
                 .filter((a) => a.track === track.id)
                 .map((a) => (
                   <li key={a.slug} className="border-b border-rule">
-                    <Link to={`/read/${a.slug}`} className="group flex items-baseline gap-3 py-2.5">
+                    <Link to="/read/$slug" params={{ slug: a.slug }} className="group flex items-baseline gap-3 py-2.5">
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium group-hover:text-accent">{a.title}</span>
                         <span className="block truncate text-sm text-graphite">{a.summary}</span>
@@ -41,36 +39,7 @@ export function ReadIndex() {
   )
 }
 
-export function ArticlePage() {
-  const { slug = '' } = useParams()
-  const [state, setState] = useState<{ slug: string; data: ArticleData | null } | null>(null)
-
-  useEffect(() => {
-    let live = true
-    loadArticle(slug).then((data) => {
-      if (!live) return
-      setState({ slug, data })
-      if (data) document.title = `${data.title} · PrepBench`
-      window.scrollTo(0, 0)
-    })
-    return () => {
-      live = false
-      document.title = 'PrepBench'
-    }
-  }, [slug])
-
-  if (!state || state.slug !== slug) return <Spinner label="Loading article" />
-  const a = state.data
-  if (!a) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16">
-        <p>That article doesn't exist.</p>
-        <Link to="/read" className="text-accent underline">
-          All articles
-        </Link>
-      </div>
-    )
-  }
+export function ArticlePage({ article: a }: { article: ArticleData }) {
   const siblings = manifest.articles.filter((x) => x.track === a.track)
   const i = siblings.findIndex((x) => x.slug === a.slug)
   const prev = siblings[i - 1]
@@ -102,14 +71,14 @@ export function ArticlePage() {
         <div className="prose mt-8" dangerouslySetInnerHTML={{ __html: a.html }} />
         <nav className="mt-14 flex max-w-[72ch] justify-between gap-4 border-t border-rule pt-5 text-sm" aria-label="Articles in this track">
           {prev ? (
-            <Link to={`/read/${prev.slug}`} className="text-graphite hover:text-accent">
+            <Link to="/read/$slug" params={{ slug: prev.slug }} className="text-graphite hover:text-accent">
               Previous: {prev.title}
             </Link>
           ) : (
             <span />
           )}
           {next && (
-            <Link to={`/read/${next.slug}`} className="text-right text-graphite hover:text-accent">
+            <Link to="/read/$slug" params={{ slug: next.slug }} className="text-right text-graphite hover:text-accent">
               Next: {next.title}
             </Link>
           )}

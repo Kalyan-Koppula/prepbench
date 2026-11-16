@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useRouter } from '@tanstack/react-router'
 import { questions } from '../content/questions'
 import { manifest, patternsById, tracksById } from '../lib/content'
 import { cx, DifficultyText } from './ui'
@@ -53,7 +53,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const index = useMemo(buildIndex, [])
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const navigate = useNavigate()
+  const router = useRouter()
   const listRef = useRef<HTMLUListElement>(null)
 
   const results = useMemo(() => {
@@ -74,7 +74,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const go = (item: Item | undefined) => {
     if (!item) return
     onClose()
-    navigate(item.to)
+    router.navigate({ href: item.to })
   }
 
   return (

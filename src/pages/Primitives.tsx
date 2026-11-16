@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { ClientOnly } from '@tanstack/react-router'
+import { useEffect, useMemo, useState } from 'react'
 import CodeBlock from '../components/CodeBlock'
 import ExerciseWorkspace, { type Exercise } from '../components/ExerciseWorkspace'
 import { primitives, type Primitive, type PrimitiveNote } from '../content/primitives'
@@ -85,7 +86,8 @@ function toExercise(p: Primitive): Exercise {
 // a Sandpack bundler, which is too heavy to do sixteen times on page load.
 function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
   const [open, setOpen] = useState(false)
-  const [status, setStatus] = useState(() => primitiveProgress.getProgress(primitive.id).status)
+  const [status, setStatus] = useState<ProgressStatus>('not-started')
+  useEffect(() => setStatus(primitiveProgress.getProgress(primitive.id).status), [primitive.id])
   // Mirror saves into the header badge so auto-solve shows up immediately.
   const store = useMemo<ProgressStore>(
     () => ({
@@ -120,7 +122,9 @@ function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
       </p>
       {open && (
         <div className="mt-4">
-          <ExerciseWorkspace exercise={toExercise(primitive)} store={store} />
+          <ClientOnly fallback={null}>
+            <ExerciseWorkspace exercise={toExercise(primitive)} store={store} />
+          </ClientOnly>
         </div>
       )}
     </div>
@@ -146,14 +150,18 @@ export default function Primitives() {
               {p.reactSnippet && (
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">React</p>
-                  <CodeBlock code={p.reactSnippet} language="jsx" />
+                  <ClientOnly fallback={<pre className="overflow-x-auto rounded-md bg-sunken p-3 text-[13px]">{p.reactSnippet}</pre>}>
+                    <CodeBlock code={p.reactSnippet} language="jsx" />
+                  </ClientOnly>
                 </div>
               )}
               <div>
                 <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">
                   {p.reactSnippet ? 'Vanilla' : 'JavaScript'}
                 </p>
-                <CodeBlock code={p.vanillaSnippet} language="javascript" />
+                <ClientOnly fallback={<pre className="overflow-x-auto rounded-md bg-sunken p-3 text-[13px]">{p.vanillaSnippet}</pre>}>
+                  <CodeBlock code={p.vanillaSnippet} language="javascript" />
+                </ClientOnly>
               </div>
             </div>
 

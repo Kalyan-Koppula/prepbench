@@ -1,10 +1,28 @@
+import { Link, Navigate, useNavigate } from '@tanstack/react-router'
+import { useClientValue } from '../lib/useClientValue'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Button, cx, DifficultyText, Spinner } from '../components/ui'
 import Workspace from '../dsa/Workspace'
-import { LIST_LABELS, problemsBySlug } from '../lib/content'
-import { clearMock, endMock, markMockSolved, mockHistory, setMockIndex, startMock, useMockSession, type Mix } from './mockSession'
-import { useProblem } from './ProblemPage'
+import { LIST_LABELS, loadProblem, problemsBySlug } from '../lib/content'
+import { formatShortDate } from '../lib/dates'
+import type { ProblemData } from '../lib/contentTypes'
+import { clearMock, endMock, markMockSolved, mockHistory, setMockIndex, startMock, useMockSession, type Mix, type MockSession } from './mockSession'
+
+// Mock sessions pick problems on the client, so the problem is loaded here
+// rather than by a route loader.
+function useProblem(slug: string) {
+  const [state, setState] = useState<{ slug: string; data: ProblemData | null } | null>(null)
+  useEffect(() => {
+    let live = true
+    loadProblem(slug).then((data) => live && setState({ slug, data }))
+    return () => {
+      live = false
+    }
+  }, [slug])
+  return state?.slug === slug ? state : null
+}
+
+const EMPTY_HISTORY: MockSession[] = []
 
 const LENGTHS = [
   { minutes: 25, count: 1, label: '25 minutes, 1 problem' },
@@ -37,7 +55,7 @@ export function MockSetup() {
   const [length, setLength] = useState(1)
   const [mix, setMix] = useState<Mix>('medium')
   const [list, setList] = useState('all')
-  const history = mockHistory()
+  const history = useClientValue(mockHistory, EMPTY_HISTORY)
   const active = session && !session.endedAt
 
   return (
@@ -53,7 +71,7 @@ export function MockSetup() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-mark bg-raised p-4">
           <p className="text-sm">You have a mock interview in progress.</p>
           <div className="flex gap-2">
-            <Button size="sm" variant="primary" onClick={() => navigate('/mock/session')}>
+            <Button size="sm" variant="primary" onClick={() => navigate({ to: '/mock/session' })}>
               Resume
             </Button>
             <Button size="sm" onClick={() => clearMock()}>
@@ -99,7 +117,8 @@ export function MockSetup() {
           variant="primary"
           onClick={() => {
             const l = LENGTHS[length]
-            navigate(startMock({ minutes: l.minutes, count: l.count, mix: l.count === 1 && mix === 'medium-hard' ? 'medium' : mix, list: list === 'all' ? undefined : list }))
+            startMock({ minutes: l.minutes, count: l.count, mix: l.count === 1 && mix === 'medium-hard' ? 'medium' : mix, list: list === 'all' ? undefined : list })
+            navigate({ to: '/mock/session' })
           }}
         >
           Start the clock
@@ -114,7 +133,7 @@ export function MockSetup() {
           <ul className="divide-y divide-rule border-y border-rule text-sm">
             {history.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-                <span className="w-28 text-graphite">{new Date(h.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+                <span className="w-28 text-graphite">{formatShortDate(h.startedAt)}</span>
                 <span className="font-medium">
                   {h.solved.length}/{h.slugs.length} solved
                 </span>
@@ -212,7 +231,7 @@ function MockSummary() {
           return (
             <li key={s} className="flex items-center gap-3 py-3">
               <span className={cx('size-3 rounded-[2px]', session.solved.includes(s) ? 'bg-accent' : 'border border-rule-strong')} aria-hidden />
-              <Link to={`/problems/${s}`} className="min-w-0 flex-1 truncate font-medium hover:text-accent">
+              <Link to="/problems/$slug" params={{ slug: s }} className="min-w-0 flex-1 truncate font-medium hover:text-accent">
                 {p.title}
               </Link>
               <DifficultyText value={p.difficulty} className="text-sm" />
@@ -225,7 +244,7 @@ function MockSummary() {
           variant="primary"
           onClick={() => {
             clearMock()
-            navigate('/mock')
+            navigate({ to: '/mock' })
           }}
         >
           Start another
@@ -233,7 +252,7 @@ function MockSummary() {
         <Button
           onClick={() => {
             clearMock()
-            navigate('/')
+            navigate({ to: '/' })
           }}
         >
           Back to today

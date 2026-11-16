@@ -1,13 +1,13 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@tanstack/react-router'
 import { DifficultyText, StatusSquare } from '../components/ui'
 import { primitives } from '../content/primitives'
 import { questions } from '../content/questions'
 import { manifest } from '../lib/content'
-import { getAllProgress, primitiveProgress } from '../lib/progress'
+import { primitiveProgress, questionProgress } from '../lib/progress'
 
 export default function FrontendHub() {
-  const progress = getAllProgress()
-  const primProgress = primitiveProgress.getAllProgress()
+  const progress = questionProgress.useAll()
+  const primProgress = primitiveProgress.useAll()
   const solved = questions.filter((q) => progress[q.id]?.status === 'solved').length
   const primSolved = primitives.filter((p) => primProgress[p.id]?.status === 'solved').length
   const tracks = manifest.tracks.filter((t) => t.id !== 'playbook')
@@ -38,7 +38,7 @@ export default function FrontendHub() {
               const s = progress[q.id]?.status
               return (
                 <li key={q.id} className="border-b border-rule">
-                  <Link to={`/frontend/questions/${q.id}`} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
+                  <Link to="/frontend/questions/$id" params={{ id: q.id }} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
                     <StatusSquare status={s === 'solved' ? 'solved' : s === 'in-progress' ? 'attempted' : 'todo'} />
                     <span className="min-w-0 flex-1 truncate font-medium group-hover:text-accent">{q.title}</span>
                     <span className="hidden text-sm text-graphite sm:inline">{q.category}</span>
@@ -71,7 +71,7 @@ export default function FrontendHub() {
             <ul className="mt-2 border-t border-rule text-sm">
               {tracks.map((t) => (
                 <li key={t.id} className="border-b border-rule">
-                  <Link to={`/read#t-${t.id}`} className="flex justify-between gap-3 py-2 hover:text-accent">
+                  <Link to="/read" hash={`t-${t.id}`} className="flex justify-between gap-3 py-2 hover:text-accent">
                     <span className="font-medium">{t.title}</span>
                     <span className="text-faint">{manifest.articles.filter((a) => a.track === t.id).length}</span>
                   </Link>

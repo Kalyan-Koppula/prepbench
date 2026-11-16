@@ -1,11 +1,10 @@
-import { Link } from 'react-router-dom'
-import Backup from '../components/Backup'
+import { Link, useNavigate } from '@tanstack/react-router'
 import Board from '../components/Board'
 import { Button, DifficultyText, StatusSquare, statusOf } from '../components/ui'
 import { useDsaProgress, type ProblemRecord } from '../dsa/progress'
 import { manifest, patternsById, problemsBySlug } from '../lib/content'
+import { formatLongDate } from '../lib/dates'
 import type { ProblemMeta } from '../lib/contentTypes'
-import { useNavigate } from 'react-router-dom'
 import { startMock } from './mockSession'
 
 const DAY = 86_400_000
@@ -48,7 +47,7 @@ function nextUp(progress: Record<string, ProblemRecord>): ProblemMeta | undefine
 function ProblemRow({ p, record, note }: { p: ProblemMeta; record?: ProblemRecord; note?: string }) {
   return (
     <li>
-      <Link to={`/problems/${p.slug}`} className="group flex items-center gap-3 rounded-md px-2 py-2 hover:bg-sunken">
+      <Link to="/problems/$slug" params={{ slug: p.slug }} className="group flex items-center gap-3 rounded-md px-2 py-2 hover:bg-sunken">
         <StatusSquare status={statusOf(record)} />
         <span className="min-w-0 flex-1 truncate font-medium group-hover:text-accent">{p.title}</span>
         <span className="hidden text-sm text-graphite sm:inline">{note ?? patternsById.get(p.pattern)?.title}</span>
@@ -89,7 +88,7 @@ export default function Today() {
           {due.length > 0
             ? `${due.length} ${due.length === 1 ? 'problem is' : 'problems are'} due for review — clear those first, they're what you'd forget by interview day.`
             : nextReview
-              ? `Nothing due for review. The next one comes up ${new Date(nextReview).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}.`
+              ? `Nothing due for review. The next one comes up ${formatLongDate(nextReview)}.`
               : 'Solve a problem, rate how it went, and it will come back for review before you forget it.'}
           {days > 1 && ` ${days}-day streak.`}
         </p>
@@ -140,7 +139,13 @@ export default function Today() {
             <h2 className="font-semibold">Mock interview</h2>
             <p className="mt-1 text-sm text-graphite">Two unseen problems, 45 minutes, no hints or pattern labels.</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="primary" onClick={() => navigate(startMock({ minutes: 45, count: 2, mix: 'medium' }))}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  startMock({ minutes: 45, count: 2, mix: 'medium' })
+                  navigate({ to: '/mock/session' })
+                }}
+              >
                 Start 45-minute mock
               </Button>
               <Link to="/mock" className="inline-flex h-9 items-center px-2 text-sm text-graphite hover:text-ink">
@@ -168,7 +173,6 @@ export default function Today() {
               </li>
             </ul>
           </section>
-          <Backup />
         </aside>
       </div>
 
