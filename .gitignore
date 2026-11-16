@@ -31,3 +31,7 @@ src/generated
 # TanStack Start
 src/routeTree.gen.ts
 worker-configuration.d.ts
+
+# Installed agent skills (reinstalled from skills-lock.json)
+.agents/
+.claude/
