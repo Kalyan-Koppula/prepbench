@@ -6,7 +6,8 @@ Personal interview-prep workbench for DSA and frontend rounds. A TanStack Start 
 - **Review queue**: after an accepted submission you rate how it went, and the problem returns after 1, 3, 7, 16, 35 or 90 days.
 - **Mock**: timed interviews with problems picked for you and no hints or pattern labels.
 - **Frontend**: machine-coding questions (React through Sandpack, plain JS through an iframe) and the primitives refresher.
-- **Read**: cheat-sheet articles covering JS, the browser, CSS, React 19, performance and accessibility, plus frontend system design.
+- **Read**: cheat-sheet articles covering JS, the browser, CSS, React 19, performance and accessibility, plus frontend system design. An "AI for engineers" section covers LLM foundations, tool calling, MCP and UTCP, agents, RAG, production concerns and the AI questions now asked in interviews.
+- **Java**: a four-week track (language, OOP, collections, concurrency, tooling, Spring core, Spring Boot REST, JPA and security) with 44 articles, flashcard decks with spaced review, and 34 JUnit-graded exercises plus a Spring Boot capstone in `java/`.
 - **Accounts**: email and password sign-in. Admins create users at `/admin`; everyone changes their own password at `/account`. Progress syncs to D1 as you work and is cached in the browser.
 
 ## Develop

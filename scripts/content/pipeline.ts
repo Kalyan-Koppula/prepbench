@@ -502,6 +502,14 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     }
   }
   quizDecks.sort((a, b) => a.order - b.order)
+  const seenAcross = new Map<string, string>()
+  for (const d of quizDecks) {
+    for (const c of d.cards) {
+      const k = c.question.toLowerCase()
+      if (seenAcross.has(k)) report.err(`content/quiz/${d.id}.md`, `question also in ${seenAcross.get(k)}: "${c.question.slice(0, 50)}"`)
+      else seenAcross.set(k, d.id)
+    }
+  }
 
   // Exercises: java/exercises/*.json, written alongside the companion repo.
   const exercises: Exercise[] = []
