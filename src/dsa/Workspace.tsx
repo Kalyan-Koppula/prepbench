@@ -206,7 +206,7 @@ function Notes({ slug }: { slug: string }) {
   )
 }
 
-function StatementPane({ problem, mock }: { problem: ProblemData; mock: boolean }) {
+function StatementPane({ problem, mock, onClose }: { problem: ProblemData; mock: boolean; onClose?: () => void }) {
   const [tab, setTab] = useState<LeftTab>('problem')
   const record = useDsaProgress()[problem.slug]
   const unlocked = record?.status === 'solved' || !!record?.revealed
@@ -234,6 +234,20 @@ function StatementPane({ problem, mock }: { problem: ProblemData; mock: boolean 
             {t.label}
           </button>
         ))}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto self-center rounded-md p-1 text-graphite hover:bg-sunken hover:text-ink"
+            aria-label="Hide problem panel"
+            title="Hide problem panel (⌘B)"
+          >
+            <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <rect x="3" y="4" width="14" height="12" rx="2" />
+              <path d="M8 4v12M12 8l-2 2 2 2" />
+            </svg>
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 lg:px-6">
         {tab === 'problem' && (
@@ -760,7 +774,24 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
     <ConsolePane problem={problem} fields={fields} setFields={setFields} run={run} tab={consoleTab} setTab={setConsoleTab} onRate={onRate} rated={rated} mock={mock} />
   )
 
-  const statement = useMemo(() => <StatementPane problem={problem} mock={mock} />, [problem, mock])
+  const [panelOpen, setPanelOpen] = useState(true)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setPanelOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const statement = useMemo(() => <StatementPane problem={problem} mock={mock} onClose={() => setPanelOpen(false)} />, [problem, mock])
+
+  const rightPane = (
+    <ClientOnly fallback={<Spinner label="Loading editor" />}>
+      <Split direction="column" storageKey="pb-split-editor" initial={0.62} min={0.25} max={0.85} className="h-full" first={editor} second={consolePane} />
+    </ClientOnly>
+  )
 
   // The editor and console depend on saved code and timers, so they render
   // only on the client; the statement is in the prerendered HTML.
@@ -777,23 +808,36 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
     )
   }
 
+  if (!panelOpen) {
+    return (
+      <div className="flex h-full flex-col">
+        {banner}
+        <div className="flex min-h-0 flex-1">
+          <div className="flex w-9 shrink-0 flex-col items-center border-r border-rule bg-paper pt-2">
+            <button
+              type="button"
+              onClick={() => setPanelOpen(true)}
+              className="rounded-md p-1 text-graphite hover:bg-sunken hover:text-ink"
+              aria-label="Show problem panel"
+              title="Show problem panel (⌘B)"
+            >
+              <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                <rect x="3" y="4" width="14" height="12" rx="2" />
+                <path d="M8 4v12M11 8l2 2-2 2" />
+              </svg>
+            </button>
+            <span className="mt-3 text-[11px] font-medium text-graphite [writing-mode:vertical-rl]">{problem.title}</span>
+          </div>
+          <div className="min-w-0 flex-1">{rightPane}</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full flex-col">
       {banner}
-      <Split
-        direction="row"
-        storageKey="pb-split-main"
-        initial={0.42}
-        min={0.25}
-        max={0.7}
-        className="min-h-0 flex-1"
-        first={statement}
-        second={
-          <ClientOnly fallback={<Spinner label="Loading editor" />}>
-            <Split direction="column" storageKey="pb-split-editor" initial={0.62} min={0.25} max={0.85} className="h-full" first={editor} second={consolePane} />
-          </ClientOnly>
-        }
-      />
+      <Split direction="row" storageKey="pb-split-main" initial={0.42} min={0.25} max={0.7} className="min-h-0 flex-1" first={statement} second={rightPane} />
     </div>
   )
 }
