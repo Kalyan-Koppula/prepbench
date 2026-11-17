@@ -166,22 +166,36 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
   )
 }
 
+export type QuizSection = 'frontend' | 'java' | 'ai'
+
+const SECTION_HOME: Record<QuizSection, { to: string; label: string }> = {
+  frontend: { to: '/frontend', label: 'Frontend' },
+  java: { to: '/java', label: 'Java' },
+  ai: { to: '/read', label: 'Read' },
+}
+
+export const sectionOfDeck = (deckId: string): QuizSection => {
+  const module = manifest.quizDecks.find((d) => d.id === deckId)?.module
+  return (manifest.tracks.find((t) => t.id === module)?.section as QuizSection) ?? 'frontend'
+}
+
 export function DeckPage({ deck }: { deck: QuizDeckData }) {
   const cards = useMemo(() => deck.cards.map((c) => ({ ...c, deck: deck.id, deckTitle: deck.title })), [deck])
-  return <QuizSession cards={cards} title={deck.title} backTo={{ to: '/java', label: 'Java' }} />
+  return <QuizSession cards={cards} title={deck.title} backTo={SECTION_HOME[sectionOfDeck(deck.id)]} />
 }
 
 // Every due card across all decks, loaded on the client.
-export function ReviewAllPage() {
+export function ReviewAllPage({ section }: { section?: QuizSection }) {
   const progress = useQuizProgress()
   const [decks, setDecks] = useState<QuizDeckData[] | null>(null)
   useEffect(() => {
     let live = true
-    Promise.all(manifest.quizDecks.map((d) => loadQuizDeck(d.id))).then((ds) => live && setDecks(ds.filter((d): d is QuizDeckData => !!d)))
+    const wanted = manifest.quizDecks.filter((d) => !section || sectionOfDeck(d.id) === section)
+    Promise.all(wanted.map((d) => loadQuizDeck(d.id))).then((ds) => live && setDecks(ds.filter((d): d is QuizDeckData => !!d)))
     return () => {
       live = false
     }
-  }, [])
+  }, [section])
   const cards = useMemo(() => {
     if (!decks) return []
     const now = Date.now()
@@ -193,5 +207,5 @@ export function ReviewAllPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decks])
   if (!decks) return <Spinner label="Loading cards" />
-  return <QuizSession cards={cards} title="Review" backTo={{ to: '/java', label: 'Java' }} />
+  return <QuizSession cards={cards} title={section ? `Review: ${SECTION_HOME[section].label}` : 'Review'} backTo={section ? SECTION_HOME[section] : { to: '/', label: 'Today' }} />
 }

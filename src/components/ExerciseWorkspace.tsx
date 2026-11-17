@@ -53,7 +53,7 @@ import App from "./App";
 
 // Hoisted so the provider sees a stable object: a new customSetup on every
 // render makes Sandpack re-initialize its clients, aborting any test run.
-const REACT_TEST_SETUP = {
+export const REACT_TEST_SETUP = {
   dependencies: {
     '@testing-library/react': '^16.3.0',
     '@testing-library/dom': '^10.4.0',
@@ -150,7 +150,7 @@ function flattenSpecs(specs: Record<string, SandpackDescribe>): TestResult[] {
 // Runs /App.test.js through Sandpack's client-side jest (Section 11.2).
 // SandpackTests owns the jest client; watch mode is off so tests only run on
 // an explicit click, which is what stuck-detection counts.
-function ReactTestRunner({ onResults }: { onResults: (results: TestResult[]) => void }) {
+export function ReactTestRunner({ onResults, codeVersion }: { onResults: (results: TestResult[]) => void; codeVersion?: unknown }) {
   const { sandpack, listen } = useSandpack()
   const [ready, setReady] = useState(false)
   const [running, setRunning] = useState(false)
@@ -160,6 +160,19 @@ function ReactTestRunner({ onResults }: { onResults: (results: TestResult[]) => 
   // once the client reports it's ready again.
   const pendingRunRef = useRef(false)
   const timeoutRef = useRef<number | undefined>(undefined)
+  // After an edit the test client re-bundles; a run dispatched before it
+  // reports ready again would test the previous code. Mark the bundle stale on
+  // every edit and hold runs until `initialize_tests` (or a fallback timeout).
+  const staleRef = useRef(false)
+  const staleTimerRef = useRef<number | undefined>(undefined)
+  const firstVersionRef = useRef(true)
+  useEffect(() => {
+    if (firstVersionRef.current) {
+      firstVersionRef.current = false
+      return
+    }
+    staleRef.current = true
+  }, [codeVersion])
 
   useEffect(() => {
     onResultsRef.current = onResults
@@ -172,8 +185,12 @@ function ReactTestRunner({ onResults }: { onResults: (results: TestResult[]) => 
     }
     const unsubscribe = listen((message) => {
       if (message.type !== 'test') return
-      if (message.event === 'initialize_tests') {
-        setReady(true)
+      if (message.event === 'initialize_tests') setReady(true)
+      // `initialize_tests` comes on first load; after an edit the client
+      // re-bundles and announces `test_count` instead.
+      if (message.event === 'initialize_tests' || (message.event === 'test_count' && staleRef.current)) {
+        staleRef.current = false
+        window.clearTimeout(staleTimerRef.current)
         if (pendingRunRef.current) dispatchRun()
       }
       if (message.event === 'total_test_end') pendingRunRef.current = false
@@ -181,6 +198,7 @@ function ReactTestRunner({ onResults }: { onResults: (results: TestResult[]) => 
     return () => {
       unsubscribe()
       window.clearTimeout(timeoutRef.current)
+      window.clearTimeout(staleTimerRef.current)
     }
   }, [listen, sandpack.clients])
 
@@ -189,7 +207,16 @@ function ReactTestRunner({ onResults }: { onResults: (results: TestResult[]) => 
     if (!client) return
     setRunning(true)
     pendingRunRef.current = true
-    client.dispatch({ type: 'run-all-tests' })
+    if (staleRef.current) {
+      // Wait for the re-bundle; dispatch anyway if it never announces itself.
+      window.clearTimeout(staleTimerRef.current)
+      staleTimerRef.current = window.setTimeout(() => {
+        staleRef.current = false
+        if (pendingRunRef.current) client.dispatch({ type: 'run-all-tests' })
+      }, 8000)
+    } else {
+      client.dispatch({ type: 'run-all-tests' })
+    }
     // Never leave the button stuck if the runner goes quiet; the attempt
     // simply isn't counted.
     window.clearTimeout(timeoutRef.current)
@@ -271,7 +298,7 @@ function ReactWorkspace({
       </div>
       {tests && (
         <div className="mt-3 flex justify-end">
-          <ReactTestRunner onResults={(results) => onTestResults(results, codeRef.current)} />
+          <ReactTestRunner codeVersion={code} onResults={(results) => onTestResults(results, codeRef.current)} />
         </div>
       )}
     </SandpackProvider>

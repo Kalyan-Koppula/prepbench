@@ -13,7 +13,8 @@
     "db:migrate": "wrangler d1 migrations apply prepbench --local",
     "db:migrate:remote": "wrangler d1 migrations apply prepbench --remote",
     "cf-typegen": "wrangler types",
-    "deploy": "bun run content:check && vite build && tsc -b && wrangler deploy"
+    "deploy": "bun run content:check && bun run content:check-hooks && vite build && tsc -b && wrangler deploy",
+    "content:check-hooks": "bun scripts/content/check-hooks.ts"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",
@@ -22,6 +23,7 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.169.5",
     "gray-matter": "^4.0.3",
+    "linkedom": "^0.18.15",
     "monaco-editor": "^0.56.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -38,14 +40,18 @@
     "@cloudflare/vite-plugin": "^1.69.1",
     "@cloudflare/workers-types": "^5.20261116.1",
     "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "jsdom": "^31.0.1",
     "oxlint": "^1.81.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
+    "vitest": "^5.1.0",
     "wrangler": "^4.163.0"
   }
 }

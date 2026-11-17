@@ -35,3 +35,6 @@ worker-configuration.d.ts
 # Installed agent skills (reinstalled from skills-lock.json)
 .agents/
 .claude/
+
+# Content checks
+.cache/

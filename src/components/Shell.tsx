@@ -152,7 +152,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const pathname = useLocation({ select: (l) => l.pathname })
   useEffect(() => setMenuOpen(false), [pathname])
-  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session)/.test(pathname)
+  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
   const bare = pathname === '/login'
 
   useEffect(() => {

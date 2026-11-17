@@ -97,4 +97,110 @@ export interface Manifest {
   articles: ArticleMeta[]
   quizDecks: QuizDeckMeta[]
   exercises: Exercise[]
+  frontend: FrontendManifest
+}
+
+// ---------- Frontend first round ----------
+
+export type Frequency = 'high' | 'medium' | 'low'
+
+export interface FeCategory {
+  id: string
+  title: string
+  order: number
+  summary: string
+  count: number
+}
+
+interface FeItemMeta {
+  slug: string
+  title: string
+  difficulty: Difficulty
+  order: number
+  tags: string[]
+  frequency: Frequency
+}
+
+export interface JsQuestionMeta extends FeItemMeta {
+  category: string
+}
+
+export interface JsQuestionData extends JsQuestionMeta {
+  exports: string[]
+  dom: boolean
+  hints: string[]
+  statementHtml: string
+  editorialHtml: string
+  starter: { ts: string; js: string }
+  solution: { ts: string; js: string; tsHtml: string; jsHtml: string }
+  tests: string // plain JS, run by src/fe/jsHarness.ts
+  testsHtml: string
+  testNames: string[]
+}
+
+export interface OutputQuestionMeta extends FeItemMeta {
+  category: string
+}
+
+export interface OutputQuestionData extends OutputQuestionMeta {
+  code: string
+  codeHtml: string
+  expected: string[] // console.log lines, computed by running the snippet
+  explanationHtml: string
+}
+
+export interface HookQuestionMeta extends FeItemMeta {
+  hook: string // e.g. useDebounce; the file the learner edits is /<hook>.js
+}
+
+export interface HookQuestionData extends HookQuestionMeta {
+  hints: string[]
+  statementHtml: string
+  editorialHtml: string
+  starter: string
+  solution: string
+  solutionHtml: string
+  tests: string // Testing Library test file importing ./<hook>
+}
+
+export interface TypeChallengeMeta extends FeItemMeta {}
+
+export interface TypeChallengeData extends TypeChallengeMeta {
+  hints: string[]
+  statementHtml: string
+  editorialHtml: string
+  starter: string
+  solution: string
+  solutionHtml: string
+  tests: string // type assertions using Expect<Equal<…>>
+}
+
+export type PlanItem =
+  | { kind: 'read'; ref: string }
+  | { kind: 'js'; ref: string }
+  | { kind: 'output'; ref: string }
+  | { kind: 'deck'; ref: string }
+  | { kind: 'hook'; ref: string }
+  | { kind: 'type'; ref: string }
+  | { kind: 'ui'; ref: string }
+  | { kind: 'problem'; ref: string }
+
+export interface Plan {
+  id: string
+  title: string
+  summary: string
+  order: number
+  kind: 'plan' | 'list' | 'worksheet'
+  introHtml: string
+  sections: { title: string; items: PlanItem[] }[]
+}
+
+export interface FrontendManifest {
+  jsCategories: FeCategory[]
+  jsQuestions: JsQuestionMeta[]
+  outputCategories: FeCategory[]
+  outputQuestions: OutputQuestionMeta[]
+  hooks: HookQuestionMeta[]
+  typeChallenges: TypeChallengeMeta[]
+  plans: Plan[]
 }

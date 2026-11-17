@@ -1,6 +1,26 @@
 import { Link } from "@tanstack/react-router";
 import { manifest, tracksById } from "../lib/content";
 import type { ArticleData } from "../lib/contentTypes";
+import { ClientOnly } from "@tanstack/react-router";
+import { feKey, markRead, useFeProgress } from "../fe/progress";
+
+function ReadToggleInner({ slug }: { slug: string }) {
+  const done = !!useFeProgress()[feKey("read", slug)];
+  return (
+    <label className="mt-12 flex max-w-[72ch] items-center gap-2 text-sm text-graphite">
+      <input type="checkbox" checked={done} onChange={(e) => markRead(slug, e.target.checked)} className="size-4 accent-accent" />
+      I've read this (counts toward study plans)
+    </label>
+  );
+}
+
+function ReadToggle({ slug }: { slug: string }) {
+  return (
+    <ClientOnly fallback={null}>
+      <ReadToggleInner slug={slug} />
+    </ClientOnly>
+  );
+}
 
 export function ReadIndex() {
   return (
@@ -49,7 +69,7 @@ export function ReadIndex() {
                   {manifest.quizDecks
                     .filter((d) => d.module === track.id)
                     .map((d) => (
-                      <Link key={d.id} to="/java/quiz/$deck" params={{ deck: d.id }} className="mt-1 inline-block text-sm text-accent underline underline-offset-4">
+                      <Link key={d.id} to="/quiz/$deck" params={{ deck: d.id }} className="mt-1 inline-block text-sm text-accent underline underline-offset-4">
                         Quiz deck · {d.cardCount} cards
                       </Link>
                     ))}
@@ -132,6 +152,7 @@ export function ArticlePage({ article: a }: { article: ArticleData }) {
           className="prose mt-8"
           dangerouslySetInnerHTML={{ __html: a.html }}
         />
+        <ReadToggle slug={a.slug} />
         <nav
           className="mt-14 flex max-w-[72ch] justify-between gap-4 border-t border-rule pt-5 text-sm"
           aria-label="Articles in this track"

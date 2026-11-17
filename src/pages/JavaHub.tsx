@@ -47,7 +47,7 @@ function ModuleCard({ track }: { track: TrackMeta }) {
         {deck && (
           <div>
             <div className="flex items-baseline justify-between">
-              <Link to="/java/quiz/$deck" params={{ deck: deck.id }} className="font-medium hover:text-accent">
+              <Link to="/quiz/$deck" params={{ deck: deck.id }} className="font-medium hover:text-accent">
                 Quiz deck
               </Link>
               <span className="tabular-nums text-graphite">
@@ -101,7 +101,7 @@ export default function JavaHub() {
           Enough Java, Spring and the ecosystem to pass a backend interview, for someone who already knows how to program and ship. Read the module, drill its deck until the cards are green, and make the exercises' tests pass in the companion repo.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Link to="/java/quiz">
+          <Link to="/quiz" search={{ section: 'java' }}>
             <Button variant={due > 0 ? 'mark' : 'primary'}>{due > 0 ? `Review ${due} due ${due === 1 ? 'card' : 'cards'}` : 'Start a review'}</Button>
           </Link>
           <Link to="/java/exercises" className="inline-flex h-9 items-center px-2 text-sm text-graphite hover:text-ink">

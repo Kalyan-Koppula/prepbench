@@ -8,7 +8,7 @@ import { join, relative } from 'node:path'
 import matter from 'gray-matter'
 
 // gray-matter throws on malformed YAML; turn that into a content error.
-function parseFrontmatter(src: string, where: string, report: Problems) {
+export function parseFrontmatter(src: string, where: string, report: Problems) {
   try {
     return matter(src)
   } catch (e) {
@@ -51,6 +51,8 @@ const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css',
 // ---------- Types written to src/generated ----------
 
 import { createHash } from 'node:crypto'
+import { questions as uiQuestions } from '../../src/content/questions.ts'
+import { buildFrontend, type FrontendBuild } from './frontend.ts'
 import type { ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
 export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
 
@@ -82,7 +84,7 @@ export async function renderMarkdown(md: string) {
   return (await markdownRenderer())(md)
 }
 
-async function highlight(code: string, lang: string) {
+export async function highlight(code: string, lang: string) {
   return codeToHtml(code, { lang, themes: SHIKI_THEMES, defaultColor: false })
 }
 
@@ -96,21 +98,21 @@ export function stripTypes(ts: string): string {
   return js.replace(/\n{3,}/g, '\n\n').trim() + '\n'
 }
 
-function readIf(path: string) {
+export function readIf(path: string) {
   return existsSync(path) ? readFileSync(path, 'utf8') : undefined
 }
 
-function subdirs(dir: string) {
+export function subdirs(dir: string) {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter((name) => !name.startsWith('.') && statSync(join(dir, name)).isDirectory())
     .sort()
 }
 
-const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
-const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
+export const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
-class Problems {
+export class Problems {
   errors: string[] = []
   warnings: string[] = []
   err(where: string, msg: string) {
@@ -121,7 +123,7 @@ class Problems {
   }
 }
 
-function isStringArray(v: unknown): v is string[] {
+export function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string')
 }
 
@@ -392,6 +394,7 @@ export interface BuildResult {
   problems: ProblemData[]
   articles: ArticleData[]
   quizDecks: QuizDeckData[]
+  frontend: FrontendBuild
   errors: string[]
   warnings: string[]
 }
@@ -514,7 +517,7 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
   // Exercises: java/exercises/*.json, written alongside the companion repo.
   const exercises: Exercise[] = []
   const exRoot = join(root, 'java', 'exercises')
-  if (existsSync(exRoot)) {
+  if (existsSync(exRoot) && inScope('java/exercises')) {
     const seenIds = new Set<string>()
     for (const file of readdirSync(exRoot).filter((f) => f.endsWith('.json')).sort()) {
       const where = `java/exercises/${file}`
@@ -557,6 +560,14 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
   const trackIndex = new Map(tracks.map((t, i) => [t.id, i]))
   articles.sort((a, b) => trackIndex.get(a.track)! - trackIndex.get(b.track)! || a.order - b.order)
 
+  const frontend = await buildFrontend(root, report, inScope, {
+    articles: new Set(articles.map((a) => a.slug)),
+    decks: new Set(quizDecks.map((d) => d.id)),
+    problems: new Set(problems.map((p) => p.slug)),
+    uiQuestions: new Set(uiQuestions.map((q) => q.id)),
+    complete: !opts.only?.length,
+  })
+
   const manifest: Manifest = {
     patterns,
     problems: problems.map(({ slug, title, difficulty, pattern, order, lists, tags }) => ({ slug, title, difficulty, pattern, order, lists, tags })),
@@ -564,8 +575,9 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     articles: articles.map(({ slug, title, track, order, summary, readMinutes }) => ({ slug, title, track, order, summary, readMinutes })),
     quizDecks: quizDecks.map(({ cards: _cards, ...meta }) => meta),
     exercises,
+    frontend: frontend.manifest,
   }
-  return { manifest, patternArticles, problems, articles, quizDecks, errors: report.errors, warnings: report.warnings }
+  return { manifest, patternArticles, problems, articles, quizDecks, frontend, errors: report.errors, warnings: report.warnings }
 }
 
 export function writeGenerated(outDir: string, result: BuildResult) {
@@ -574,6 +586,10 @@ export function writeGenerated(outDir: string, result: BuildResult) {
   mkdirSync(join(outDir, 'articles'), { recursive: true })
   mkdirSync(join(outDir, 'patterns'), { recursive: true })
   mkdirSync(join(outDir, 'quiz'), { recursive: true })
+  for (const kind of ['js', 'output', 'hooks', 'types'] as const) {
+    mkdirSync(join(outDir, kind), { recursive: true })
+    for (const item of result.frontend[kind]) writeFileSync(join(outDir, kind, `${item.slug}.json`), JSON.stringify(item))
+  }
   for (const d of result.quizDecks) writeFileSync(join(outDir, 'quiz', `${d.id}.json`), JSON.stringify(d))
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(result.manifest))
   for (const [id, html] of Object.entries(result.patternArticles))

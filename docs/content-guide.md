@@ -239,3 +239,134 @@ Register exercises in `java/exercises/<module>.json`:
 ### AI section
 
 Tracks with `section: ai` (no `week`) appear under "AI for engineers" on the Read page, after the frontend tracks. Keep `order` in the 40s. Decks for AI tracks work the same way as Java decks (`module` = the track id) and show up on the Read page next to the track.
+
+---
+
+## Frontend first round
+
+Original questions in the style of the popular frontend prep sites: JS utilities and polyfills, output prediction, React hooks and TypeScript type challenges. Never copy wording, examples or test cases from GreatFrontEnd, BigFrontEnd (BFE.dev), type-challenges or anywhere else; well-known task names ("Implement debounce", "MyPick") are fine.
+
+Validate with:
+
+```bash
+bun scripts/content/check.ts content/js/<category>      # JS questions
+bun scripts/content/check.ts content/output/<category>  # output questions
+bun scripts/content/check.ts content/types              # type challenges
+bun scripts/content/check-hooks.ts [slug...]            # React hooks (Vitest + jsdom)
+```
+
+Reference examples to copy the shape of: `content/js/functions/debounce/`, `content/output/event-loop/promise-vs-timeout.md`, `content/hooks/use-debounced-value/`, `content/types/my-pick/`.
+
+### JS coding questions
+
+```
+content/js/<category>/
+  _category.md            # title, order, summary
+  <slug>/
+    problem.md            # frontmatter + statement
+    starter.ts            # the API with TODO bodies; must load and FAIL the tests
+    solution.ts           # reference solution; must PASS every test
+    tests.js              # scenario tests (plain JS)
+    editorial.md
+```
+
+`problem.md` frontmatter: `title`, `difficulty` (Easy/Medium/Hard), `order`, `tags`, `frequency` (`high` = asked constantly, feeds the Top 50; `medium`; `low`), `exports` (identifiers the user code must define, e.g. `[debounce]`; for polyfills on prototypes export a helper or use the names in the statement), `dom: true` for DOM questions, `hints` (1–3, escalating, no code).
+
+Statement: what to build, a short usage example in a ```js block, then `## Notes` with edge cases and constraints. Users can solve in JS or TS; the starter is shown in both (types are stripped for JS).
+
+`starter.ts` / `solution.ts`: plain TypeScript, no `import`/`export`. Declare everything named in `exports`. Starters keep the full signature with `// TODO` bodies; they must load without throwing.
+
+`tests.js` runs in a sandbox with these globals:
+
+| Name | What it is |
+|---|---|
+| `test(name, fn)` / `it`, `describe(name, fn)`, `beforeEach(fn)` | registration; tests may be `async` |
+| `expect(x)` | `toBe`, `toEqual` (deep, Map/Set/Date aware, ignores undefined keys), `toStrictEqual`, `toBeTruthy/Falsy`, `toBeNull`, `toBeUndefined`, `toBeDefined`, `toBeNaN`, `toBeInstanceOf`, `toContain`, `toContainEqual`, `toHaveLength`, `toHaveProperty(path, value?)`, `toBeGreaterThan(OrEqual)`, `toBeLessThan(OrEqual)`, `toBeCloseTo`, `toMatch`, `toThrow(msg \| RegExp \| Class)`, `toHaveBeenCalled`, `toHaveBeenCalledTimes`, `toHaveBeenCalledWith`, `toHaveBeenLastCalledWith`; `.not`; `await expect(p).resolves.toBe(…)` / `.rejects.toThrow(…)` |
+| `fn(impl?)` | spy: `.mock.calls`, `.mock.results`, `.mock.contexts`, `mockImplementation(Once)`, `mockReturnValue(Once)`, `mockResolvedValue`, `mockRejectedValue` |
+| `clock` | fake time shared with the user's `setTimeout`/`setInterval`/`Date.now()`/`performance.now()`: `clock.tick(ms)` (sync), `await clock.tickAsync(ms)` (flushes promises between timers), `clock.runAll()`, `await clock.runAllAsync()`, `await clock.flush()` (drain microtasks), `clock.now()`, `clock.pending()` |
+| `document`, `window`, `createDocument()` | only with `dom: true`: a fresh [linkedom](https://github.com/WebReflection/linkedom) document per test. No layout (sizes are 0), no CSS computed styles; events, `classList`, `closest`, `matches`, `querySelectorAll` work. Build DOM with `document.body.innerHTML = '…'`. |
+| the names in `exports` | the user's implementation, freshly loaded for every test |
+
+Rules for tests:
+
+- 5–12 tests, each named for the behaviour it checks ("waits for the delay before calling", not "test 3"). Names are shown to the user before they run.
+- Deterministic: never wait on real time. Timers, `Date` and `performance` in **user code** are fake; advance them with `clock`. Code inside `tests.js` itself sees the real ones, so create dates for the user with `new window.Date(...)` (the user's `Date`), schedule test-side timers with `window.setTimeout` (fake), and only use real `Date.now()` in tests to measure elapsed time. Pre-attach `.catch(() => {})` to promises you expect to reject before advancing the clock. For promise-heavy code, `await clock.tickAsync(ms)` or `await clock.flush()`.
+- Cover the edge cases interviewers probe: `this` binding, argument forwarding, errors/rejections, empty inputs, ordering, cleanup.
+- Each test must fail against the starter for the right reason (at least one test must fail; most should).
+- Keep the whole file under ~150 lines and fast (< 1 s against the solution).
+
+`editorial.md`: `**Key insight:**` line, `## Approach`, `## Pitfalls`, `## Follow-ups interviewers add` (the variations they ask next). Don't paste the full solution; it's shown separately.
+
+### Output prediction questions
+
+```
+content/output/<category>/
+  _category.md
+  <slug>.md
+```
+
+```markdown
+---
+title: Promise callbacks vs setTimeout
+difficulty: Easy
+order: 1
+tags: [microtasks, timers]
+frequency: high
+expected: |
+  1
+  4
+  3
+  2
+---
+
+```js
+…snippet…
+```
+
+## Explanation
+…step by step…
+```
+
+- The snippet runs as a **classic browser script** (not a module, sloppy mode unless it says `'use strict'`), so top-level `var`/`function` become globals and `this` in a plain call is `window`.
+- The build runs the snippet in two engines (JavaScriptCore during `content:check`, V8 during `vite build`) and compares the console output with your hand-written `expected`. Work out `expected` yourself first; a mismatch means one of you is wrong.
+- Don't compare `this === window` inside functions (the checker's `window` is only identical to the top-level `this`), and avoid globals named `name` or `status` (they already exist on a browser `window`).
+- Log only primitives (`console.log(a, b)` joins with a space). For objects/arrays log `JSON.stringify(x)` or a property; consoles print objects differently.
+- No uncaught errors or unhandled rejections: catch and log `e.name` or `e instanceof TypeError`. Never log `e.message` for engine errors (V8 and JavaScriptCore word them differently); messages of errors you throw yourself are fine.
+- No `setInterval`, `setImmediate`, `process`, `require`, `document`, `fetch`, dynamic `import()`, or top-level `await`. Keep `setTimeout` delays at 0–100 ms.
+- Keep snippets under ~25 lines; each one should test one idea (plus maybe one trap).
+- `## Explanation`: walk through the execution in order (for event-loop questions: the sync pass, then the microtask queue, then each task), then one line "Rule to remember".
+
+### React hooks
+
+```
+content/hooks/<slug>/
+  problem.md     # frontmatter adds `hook: useThing`
+  starter.js     # `export function useThing(...)` with TODO; JSX allowed
+  solution.js
+  tests.js       # Testing Library tests importing { useThing } from './useThing'
+  editorial.md
+```
+
+- Users edit `/<hook>.js` in a Sandpack (in-browser) React app; tests run with Jest-compatible globals (`test`, `expect`, `jest.fn()`, `jest.spyOn`). The checker runs the same file under Vitest with jsdom, where `jest` is aliased to `vi`.
+- Use `renderHook`, `render`, `act`, `waitFor`, `screen`, `fireEvent` from `@testing-library/react`. Use **real timers** with short waits (≤ 100 ms) — no `jest.useFakeTimers()`.
+- jsdom has no `matchMedia`, `IntersectionObserver`, `ResizeObserver` or clipboard: tests that need them install a small mock on `window`/`navigator` in the test and restore it after. Real browsers have them, so the mock must be installed unconditionally.
+- 4–8 tests. The starter must fail at least one.
+
+### TypeScript type challenges
+
+```
+content/types/<slug>/
+  problem.md
+  starter.ts     # e.g. `type MyPick<T, K> = any` — must type-check on its own
+  solution.ts
+  tests.ts       # type assertions
+  editorial.md
+```
+
+- `tests.ts` can use the built-in helpers `Equal<X, Y>`, `NotEqual<X, Y>`, `Expect<T extends true>`, `ExpectFalse<T extends false>`, `IsAny<T>`, `NotAny<T>`, plus `// @ts-expect-error` lines for inputs that must be rejected. At least 4 assertions.
+- Checked under `strict` with TypeScript 5.x semantics (the editor's TS). The solution must produce zero errors; the starter must produce at least one error in the tests.
+- The statement says which built-in the user must not use (e.g. "without `Pick`").
+
+### Plans, lists and worksheets
+
+`content/plans/<id>.md` with frontmatter `title`, `summary`, `order`, `kind` (`plan` | `list` | `worksheet`) and `sections: [{ title, items: [...] }]`. Each item is one of `{read: article-slug}`, `{js: slug}`, `{output: slug}`, `{deck: deck-id}`, `{hook: slug}`, `{type: slug}`, `{ui: machine-coding-id}`, `{problem: dsa-slug}`. The body is an intro shown above the sections. References are validated on a full check.

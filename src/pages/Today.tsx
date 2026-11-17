@@ -157,23 +157,38 @@ export default function Today() {
             </div>
           </section>
           <section>
-            <h2 className="font-semibold">Java</h2>
+            <h2 className="font-semibold">Flashcards</h2>
             <p className="mt-1 text-sm text-graphite">
               {cardsDue > 0 ? (
                 <>
-                  <span className="bg-mark px-1 text-mark-ink">{cardsDue} cards due</span> for review.
+                  <span className="bg-mark px-1 text-mark-ink">{cardsDue} cards due</span> across your decks.
                 </>
               ) : (
-                'Four weeks of modules, decks and exercises.'
+                'Nothing due. New cards are waiting in the frontend and Java decks.'
               )}
             </p>
-            <Link to={cardsDue > 0 ? '/java/quiz' : '/java'} className="mt-2 inline-block text-sm text-accent underline underline-offset-4">
-              {cardsDue > 0 ? 'Review now' : 'Open the Java track'}
+            <Link to="/quiz" className="mt-2 inline-block text-sm text-accent underline underline-offset-4">
+              {cardsDue > 0 ? 'Review now' : 'Study new cards'}
             </Link>
           </section>
           <section>
             <h2 className="font-semibold">Frontend</h2>
             <ul className="mt-1 text-sm">
+              <li>
+                <Link to="/frontend/js" className="block py-1 text-graphite hover:text-accent">
+                  JS coding questions
+                </Link>
+              </li>
+              <li>
+                <Link to="/frontend/output" className="block py-1 text-graphite hover:text-accent">
+                  What gets logged?
+                </Link>
+              </li>
+              <li>
+                <Link to="/frontend/mock" className="block py-1 text-graphite hover:text-accent">
+                  45-minute phone screen
+                </Link>
+              </li>
               <li>
                 <Link to="/frontend/questions" className="block py-1 text-graphite hover:text-accent">
                   Machine-coding questions
