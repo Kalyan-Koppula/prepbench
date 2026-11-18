@@ -4,6 +4,9 @@ import type { JsQuestionData } from '../lib/contentTypes'
 import { getFe, recordFeAttempt, saveFeCode, useFeProgress, feKey } from './progress'
 import { Hints, ItemHeader, Locked, TabbedPane, usePanelClose, WorkspaceLayout } from './FeLayout'
 import { runJsInWorker, type JsRunState } from './jsRunner'
+import { revealSolution, SolvedPanel } from '../items/ItemNav'
+import { NotesPane } from '../items/NotesPane'
+import { useReviews } from '../items/review'
 
 const CodeEditor = lazy(() => import('../dsa/CodeEditor'))
 type Lang = 'js' | 'ts'
@@ -22,7 +25,8 @@ function Statement({ q, mock }: { q: JsQuestionData; mock: boolean }) {
   const progress = useFeProgress()
   const record = progress[feKey('js', q.slug)]
   const [revealed, setRevealed] = useState(false)
-  const unlocked = record?.status === 'solved' || revealed
+  const review = useReviews()[`js:${q.slug}`]
+  const unlocked = record?.status === 'solved' || revealed || !!review?.revealed
   const [solLang, setSolLang] = useState<Lang>('js')
   const tabs = [
     {
@@ -49,7 +53,7 @@ function Statement({ q, mock }: { q: JsQuestionData; mock: boolean }) {
     },
     {
       id: 'tests',
-      label: 'Test code',
+      label: 'Tests',
       render: () => (
         <div>
           <p className="mb-3 text-sm text-graphite">
@@ -63,7 +67,7 @@ function Statement({ q, mock }: { q: JsQuestionData; mock: boolean }) {
       ? []
       : [
           {
-            id: 'editorial',
+            id: 'solution',
             label: 'Solution',
             render: () =>
               unlocked ? (
@@ -82,15 +86,21 @@ function Statement({ q, mock }: { q: JsQuestionData; mock: boolean }) {
                   <div className="solution-code" dangerouslySetInnerHTML={{ __html: solLang === 'ts' ? q.solution.tsHtml : q.solution.jsHtml }} />
                 </div>
               ) : (
-                <Locked onReveal={() => setRevealed(true)} />
+                <Locked
+                  onReveal={() => {
+                    setRevealed(true)
+                    revealSolution(`js:${q.slug}`, record?.status === 'solved')
+                  }}
+                />
               ),
           },
+          { id: 'notes', label: 'Notes', render: () => <NotesPane itemKey={`js:${q.slug}`} /> },
         ]),
   ]
   return <TabbedPane tabs={tabs} onClose={close} />
 }
 
-export function TestResults({ run, names, empty }: { run: JsRunState | null; names: string[]; empty: ReactNode }) {
+export function TestResults({ run, names, empty, solvedKey }: { run: JsRunState | null; names: string[]; empty: ReactNode; solvedKey?: string }) {
   const [open, setOpen] = useState<number | null>(null)
   useEffect(() => {
     if (run && !run.running) setOpen(run.results.findIndex((r) => r?.status === 'fail'))
@@ -111,6 +121,7 @@ export function TestResults({ run, names, empty }: { run: JsRunState | null; nam
           </span>
         )}
       </div>
+      {allPass && solvedKey && <SolvedPanel itemKey={solvedKey} />}
       {run.loadError && <pre className="rounded-md border border-fail/40 bg-sunken px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap">{run.loadError}</pre>}
       {run.timedOut && (
         <p className="text-sm text-fail">
@@ -210,8 +221,8 @@ export default function JsWorkspace({ q, mock = false, banner, onSolved }: { q: 
         >
           Reset
         </Button>
-        <Button size="sm" variant="primary" className="ml-auto" onClick={runTests} disabled={!!run?.running} title="Run tests (⌘↵)">
-          Run tests
+        <Button size="sm" variant="primary" className="ml-auto" onClick={runTests} disabled={!!run?.running} title="Submit: run every test (⌘↵ or ⌘⇧↵)">
+          Submit
         </Button>
       </div>
       <div className="min-h-0 flex-1">
@@ -227,9 +238,10 @@ export default function JsWorkspace({ q, mock = false, banner, onSolved }: { q: 
       <TestResults
         run={run}
         names={q.testNames}
+        solvedKey={mock ? undefined : `js:${q.slug}`}
         empty={
           <>
-            {q.testNames.length} tests. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> runs them.
+            {q.testNames.length} tests. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> submits.
           </>
         }
       />

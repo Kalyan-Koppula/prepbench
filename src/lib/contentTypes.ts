@@ -98,6 +98,15 @@ export interface Manifest {
   quizDecks: QuizDeckMeta[]
   exercises: Exercise[]
   frontend: FrontendManifest
+  ui: UiQuestionMeta[] // machine-coding questions (full data lives in src/content/questions.ts)
+  plans: Plan[] // every plan, authored and generated, across sections
+}
+
+export interface UiQuestionMeta {
+  id: string
+  title: string
+  difficulty: Difficulty
+  category: string
 }
 
 // ---------- Frontend first round ----------
@@ -184,6 +193,9 @@ export type PlanItem =
   | { kind: 'type'; ref: string }
   | { kind: 'ui'; ref: string }
   | { kind: 'problem'; ref: string }
+  | { kind: 'java'; ref: string }
+
+export type PlanSection = 'dsa' | 'frontend' | 'java'
 
 export interface Plan {
   id: string
@@ -191,6 +203,8 @@ export interface Plan {
   summary: string
   order: number
   kind: 'plan' | 'list' | 'worksheet'
+  section: PlanSection
+  generated?: boolean
   introHtml: string
   sections: { title: string; items: PlanItem[] }[]
 }

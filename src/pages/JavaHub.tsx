@@ -1,5 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Button, cx, ProgressBar } from '../components/ui'
+import { ContinueCard, PlanCards } from '../items/hub'
+import { MasteryBadge, useMastery } from '../items/mastery'
 import { manifest } from '../lib/content'
 import type { TrackMeta } from '../lib/contentTypes'
 import { useExerciseProgress } from '../lib/exercises'
@@ -17,6 +19,7 @@ export const javaTracks = () => manifest.tracks.filter((t) => t.section === 'jav
 function ModuleCard({ track }: { track: TrackMeta }) {
   const quiz = useQuizProgress()
   const exercises = useExerciseProgress()
+  const mastery = useMastery()
   const articles = manifest.articles.filter((a) => a.track === track.id)
   const deck = manifest.quizDecks.find((d) => d.module === track.id)
   const exs = manifest.exercises.filter((e) => e.module === track.id)
@@ -27,15 +30,16 @@ function ModuleCard({ track }: { track: TrackMeta }) {
 
   return (
     <section className="min-w-0 rounded-lg border border-rule bg-raised p-4" aria-labelledby={`m-${track.id}`}>
-      <h3 id={`m-${track.id}`} className="font-bold tracking-tight">
+      <h3 id={`m-${track.id}`} className="flex items-center gap-2 font-bold tracking-tight">
         {track.title}
+        <MasteryBadge tier={mastery(`java:${track.id}`).tier} withLabel />
       </h3>
       <p className="mt-0.5 text-sm text-graphite">{track.summary}</p>
 
       <ul className="mt-3 space-y-0.5 text-sm">
         {articles.map((a) => (
           <li key={a.slug}>
-            <Link to="/read/$slug" params={{ slug: a.slug }} className="flex items-baseline gap-2 py-0.5 text-ink hover:text-accent">
+            <Link to="/read/$slug" params={{ slug: a.slug }} search={{ from: `col:track:${track.id}` }} className="flex items-baseline gap-2 py-0.5 text-ink hover:text-accent">
               <span className="min-w-0 flex-1 truncate">{a.title}</span>
               <span className="shrink-0 text-xs text-faint">{a.readMinutes} min</span>
             </Link>
@@ -67,7 +71,7 @@ function ModuleCard({ track }: { track: TrackMeta }) {
         {exs.length > 0 && (
           <div>
             <div className="flex items-baseline justify-between">
-              <Link to="/java/exercises" hash={track.id} className="font-medium hover:text-accent">
+              <Link to="/java/exercises" search={{ cat: track.id }} className="font-medium hover:text-accent">
                 Exercises
               </Link>
               <span className="tabular-nums text-graphite">
@@ -115,6 +119,9 @@ export default function JavaHub() {
           </span>
         </div>
       </header>
+
+      <ContinueCard section="java" />
+      <PlanCards section="java" />
 
       {tracks.length === 0 && <p className="text-graphite">No Java content yet.</p>}
 

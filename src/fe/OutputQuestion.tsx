@@ -1,10 +1,9 @@
-import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, cx, Kbd } from '../components/ui'
-import { manifest } from '../lib/content'
 import type { OutputQuestionData } from '../lib/contentTypes'
 import { ItemHeader } from './FeLayout'
-import { feKey, getFe, recordFeAttempt, useFeProgress } from './progress'
+import { getFe, recordFeAttempt } from './progress'
+import { ItemNavBar, revealSolution, SolvedPanel } from '../items/ItemNav'
 
 const normalize = (text: string) => {
   const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim())
@@ -60,10 +59,16 @@ export function OutputPanel({ q, mock = false, onAnswered }: { q: OutputQuestion
       </label>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={check} disabled={!answer.trim()}>
-          Check <Kbd>⌘↵</Kbd>
+          Submit <Kbd>⌘↵</Kbd>
         </Button>
         {!result?.correct && !revealed && !mock && (
-          <Button variant="ghost" onClick={() => setRevealed(true)}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setRevealed(true)
+              revealSolution(`output:${q.slug}`, getFe('output', q.slug)?.status === 'solved')
+            }}
+          >
             Show the answer
           </Button>
         )}
@@ -72,6 +77,7 @@ export function OutputPanel({ q, mock = false, onAnswered }: { q: OutputQuestion
       {result && (
         <div className="mt-5" aria-live="polite">
           <h3 className={cx('text-lg font-bold', result.correct ? 'text-pass' : 'text-fail')}>{result.correct ? 'Correct' : 'Not quite'}</h3>
+          {result.correct && !mock && <SolvedPanel className="mt-3" itemKey={`output:${q.slug}`} />}
           {!result.correct && (
             <table className="mt-2 w-full border-collapse font-mono text-[13px]">
               <thead>
@@ -113,42 +119,15 @@ export function OutputPanel({ q, mock = false, onAnswered }: { q: OutputQuestion
 }
 
 export default function OutputQuestionPage({ q }: { q: OutputQuestionData }) {
-  const progress = useFeProgress()
-  const list = manifest.frontend.outputQuestions
-  const idx = list.findIndex((x) => x.slug === q.slug)
-  const prev = list[idx - 1]
-  const next = list[idx + 1]
-  const cat = manifest.frontend.outputCategories.find((c) => c.id === q.category)
-  const done = useMemo(() => list.filter((x) => progress[feKey('output', x.slug)]?.status === 'solved').length, [list, progress])
-
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-20">
-      <div className="flex items-center justify-between pt-8 text-sm text-graphite">
-        <Link to="/frontend/output" className="hover:text-ink">
-          Output · {cat?.title}
-        </Link>
-        <span className="tabular-nums">
-          {done}/{list.length} correct
-        </span>
+    <div>
+      <ItemNavBar itemKey={`output:${q.slug}`} />
+      <div className="mx-auto max-w-3xl px-4 pb-20">
+        <div className="mt-6">
+          <ItemHeader title={q.title} difficulty={q.difficulty} frequency={q.frequency} />
+        </div>
+        <OutputPanel q={q} />
       </div>
-      <div className="mt-3">
-        <ItemHeader title={q.title} difficulty={q.difficulty} frequency={q.frequency} />
-      </div>
-      <OutputPanel q={q} />
-      <nav className="mt-10 flex justify-between gap-4 border-t border-rule pt-4 text-sm" aria-label="Output questions">
-        {prev ? (
-          <Link to="/frontend/output/$slug" params={{ slug: prev.slug }} className="text-graphite hover:text-accent">
-            Previous: {prev.title}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next && (
-          <Link to="/frontend/output/$slug" params={{ slug: next.slug }} className="text-right text-graphite hover:text-accent">
-            Next: {next.title}
-          </Link>
-        )}
-      </nav>
     </div>
   )
 }

@@ -150,7 +150,7 @@ function flattenSpecs(specs: Record<string, SandpackDescribe>): TestResult[] {
 // Runs /App.test.js through Sandpack's client-side jest (Section 11.2).
 // SandpackTests owns the jest client; watch mode is off so tests only run on
 // an explicit click, which is what stuck-detection counts.
-export function ReactTestRunner({ onResults, codeVersion }: { onResults: (results: TestResult[]) => void; codeVersion?: unknown }) {
+export function ReactTestRunner({ onResults, codeVersion, label = 'Run tests' }: { onResults: (results: TestResult[]) => void; codeVersion?: unknown; label?: string }) {
   const { sandpack, listen } = useSandpack()
   const [ready, setReady] = useState(false)
   const [running, setRunning] = useState(false)
@@ -228,7 +228,7 @@ export function ReactTestRunner({ onResults, codeVersion }: { onResults: (result
 
   return (
     <>
-      <RunTestsButton onClick={run} disabled={!ready || running} label={ready ? (running ? 'Running…' : 'Run tests') : 'Loading tests…'} />
+      <RunTestsButton onClick={run} disabled={!ready || running} label={ready ? (running ? 'Running…' : label) : 'Loading tests…'} />
       <SandpackTests
         style={{ display: 'none' }}
         watchMode={false}

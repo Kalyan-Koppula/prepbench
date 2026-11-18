@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { getMe, logout as logoutFn } from '../server/fns'
 import type { SessionUser } from '../server/auth'
+import { setActivitySink } from '../items/activity'
+import { track } from './events'
 import { clearLocalProgress, startSync, stopSync } from './sync'
 
 interface Session {
@@ -21,8 +23,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const setUser = useCallback((u: SessionUser | null) => {
     setUserState(u)
     setLoading(false)
-    if (u) startSync(u.id)
-    else stopSync()
+    if (u) {
+      startSync(u.id)
+      setActivitySink(track)
+    } else stopSync()
   }, [])
 
   useEffect(() => {

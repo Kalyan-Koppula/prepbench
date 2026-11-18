@@ -1,3 +1,4 @@
+import { emitActivity } from '../items/activity'
 import { useSyncExternalStore } from 'react'
 import { queuePush, registerStore } from '../lib/sync'
 
@@ -93,7 +94,10 @@ export function recordFeAttempt(kind: FeKind, slug: string, solved: boolean, ext
 }
 
 export function markRead(slug: string, read = true) {
-  if (read) update('read', slug, (r) => ({ ...r, status: 'solved', solvedAt: r.solvedAt ?? Date.now(), lastAt: Date.now() }))
+  if (read) {
+    if (!readAll()[feKey('read', slug)]) emitActivity({ type: 'read', itemKey: `article:${slug}` })
+    update('read', slug, (r) => ({ ...r, status: 'solved', solvedAt: r.solvedAt ?? Date.now(), lastAt: Date.now() }))
+  }
   else {
     const all = { ...readAll() }
     delete all[feKey('read', slug)]

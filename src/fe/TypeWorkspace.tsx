@@ -5,6 +5,10 @@ import type { TypeChallengeData } from '../lib/contentTypes'
 import { Hints, ItemHeader, Locked, TabbedPane, usePanelClose, WorkspaceLayout } from './FeLayout'
 import { feKey, getFe, recordFeAttempt, saveFeCode, useFeProgress } from './progress'
 import { TYPE_TEST_HELPERS } from './typeHelpers'
+import { revealSolution, SolvedPanel } from '../items/ItemNav'
+import { NotesPane } from '../items/NotesPane'
+import { useReviews } from '../items/review'
+import type { ReactNode } from 'react'
 
 const CodeEditor = lazy(() => import('../dsa/CodeEditor'))
 
@@ -47,7 +51,9 @@ function Statement({ q }: { q: TypeChallengeData }) {
   const close = usePanelClose()
   const progress = useFeProgress()
   const [revealed, setRevealed] = useState(false)
-  const unlocked = progress[feKey('type', q.slug)]?.status === 'solved' || revealed
+  const review = useReviews()[`type:${q.slug}`]
+  const solved = progress[feKey('type', q.slug)]?.status === 'solved'
+  const unlocked = solved || revealed || !!review?.revealed
   return (
     <TabbedPane
       onClose={close}
@@ -65,7 +71,7 @@ function Statement({ q }: { q: TypeChallengeData }) {
         },
         {
           id: 'tests',
-          label: 'Test cases',
+          label: 'Tests',
           render: () => (
             <div>
               <p className="mb-3 text-sm text-graphite">
@@ -86,15 +92,21 @@ function Statement({ q }: { q: TypeChallengeData }) {
                 <div className="solution-code" dangerouslySetInnerHTML={{ __html: q.solutionHtml }} />
               </div>
             ) : (
-              <Locked onReveal={() => setRevealed(true)} />
+              <Locked
+                onReveal={() => {
+                  setRevealed(true)
+                  revealSolution(`type:${q.slug}`, solved)
+                }}
+              />
             ),
         },
+        { id: 'notes', label: 'Notes', render: () => <NotesPane itemKey={`type:${q.slug}`} prompt="Sketch the approach: which mapped, conditional or recursive types, and the edge cases (unions, readonly, never)." /> },
       ]}
     />
   )
 }
 
-export default function TypeWorkspace({ q }: { q: TypeChallengeData }) {
+export default function TypeWorkspace({ q, banner }: { q: TypeChallengeData; banner?: ReactNode }) {
   const [code, setCode] = useState(q.starter)
   const [result, setResult] = useState<CheckResult | null>(null)
   const [checking, setChecking] = useState(false)
@@ -128,6 +140,7 @@ export default function TypeWorkspace({ q }: { q: TypeChallengeData }) {
   return (
     <WorkspaceLayout
       title={q.title}
+      banner={banner}
       left={<Statement q={q} />}
       editor={
         <div className="flex h-full flex-col bg-raised">
@@ -142,8 +155,8 @@ export default function TypeWorkspace({ q }: { q: TypeChallengeData }) {
             >
               Reset
             </Button>
-            <Button size="sm" variant="primary" className="ml-auto" onClick={check} disabled={checking} title="Check types (⌘↵)">
-              {checking ? 'Checking…' : 'Check'}
+            <Button size="sm" variant="primary" className="ml-auto" onClick={check} disabled={checking} title="Submit: check the types (⌘↵)">
+              {checking ? 'Checking…' : 'Submit'}
             </Button>
           </div>
           <div className="min-h-0 flex-1">
@@ -157,7 +170,7 @@ export default function TypeWorkspace({ q }: { q: TypeChallengeData }) {
         <div className="h-full overflow-y-auto bg-paper p-4" aria-live="polite">
           {!result ? (
             <p className="text-sm text-graphite">
-              The editor's TypeScript checks your type against the test cases. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> to check.
+              The editor's TypeScript checks your type against the test cases. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> submits.
             </p>
           ) : (
             <div className="space-y-3">
@@ -168,6 +181,7 @@ export default function TypeWorkspace({ q }: { q: TypeChallengeData }) {
                   <pre className="mt-1 rounded-md border border-fail/40 bg-sunken px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap">{result.userErrors.join('\n')}</pre>
                 </div>
               )}
+              {passed && <SolvedPanel itemKey={`type:${q.slug}`} />}
               {result.failures.length > 0 && (
                 <ul className="divide-y divide-rule rounded-md border border-rule">
                   {result.failures.map((f, i) => (

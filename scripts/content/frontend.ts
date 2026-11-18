@@ -389,7 +389,7 @@ async function buildTypes(root: string, report: Problems, scope: Scope) {
 
 // ---------- Plans, lists and worksheets ----------
 
-const PLAN_KINDS = ['read', 'js', 'output', 'deck', 'hook', 'type', 'ui', 'problem'] as const
+const PLAN_KINDS = ['read', 'js', 'output', 'deck', 'hook', 'type', 'ui', 'problem', 'java'] as const
 
 async function buildPlans(root: string, report: Problems, scope: Scope, known: Record<(typeof PLAN_KINDS)[number], Set<string>>, complete: boolean) {
   const dir = join(root, 'content', 'plans')
@@ -402,6 +402,8 @@ async function buildPlans(root: string, report: Problems, scope: Scope, known: R
     const { data, content } = parseFrontmatter(readFileSync(join(dir, file), 'utf8'), where, report)
     if (typeof data.title !== 'string' || typeof data.summary !== 'string' || typeof data.order !== 'number') report.err(where, 'needs title, summary, order (number)')
     if (!['plan', 'list', 'worksheet'].includes(data.kind)) report.err(where, 'kind must be plan, list or worksheet')
+    const section = data.section ?? 'frontend'
+    if (!['dsa', 'frontend', 'java'].includes(section)) report.err(where, 'section must be dsa, frontend or java')
     if (!Array.isArray(data.sections) || data.sections.length === 0) {
       report.err(where, 'sections must be a list of { title, items }')
       continue
@@ -425,7 +427,7 @@ async function buildPlans(root: string, report: Problems, scope: Scope, known: R
       if (!items.length) report.err(where, `section ${si}: needs at least one item`)
       sections.push({ title: String(sec?.title ?? ''), items })
     }
-    plans.push({ id, title: data.title, summary: data.summary, order: data.order, kind: data.kind, introHtml: await renderMarkdown(content), sections })
+    plans.push({ id, title: data.title, summary: data.summary, order: data.order, kind: data.kind, section, introHtml: await renderMarkdown(content), sections })
   }
   return plans.sort((a, b) => a.order - b.order)
 }
@@ -436,7 +438,7 @@ export async function buildFrontend(
   root: string,
   report: Problems,
   scope: Scope,
-  context: { articles: Set<string>; decks: Set<string>; problems: Set<string>; uiQuestions: Set<string>; complete: boolean },
+  context: { articles: Set<string>; decks: Set<string>; problems: Set<string>; uiQuestions: Set<string>; javaExercises: Set<string>; complete: boolean },
 ): Promise<FrontendBuild> {
   // Starters routinely leave rejected promises unhandled; Node would treat
   // that as fatal during `vite build`. Output snippets install their own
@@ -477,6 +479,7 @@ export async function buildFrontend(
       type: new Set(types.map((t) => t.slug)),
       ui: context.uiQuestions,
       problem: context.problems,
+      java: context.javaExercises,
     },
     context.complete,
   )

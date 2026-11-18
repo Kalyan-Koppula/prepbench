@@ -53,7 +53,7 @@ const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css',
 import { createHash } from 'node:crypto'
 import { questions as uiQuestions } from '../../src/content/questions.ts'
 import { buildFrontend, type FrontendBuild } from './frontend.ts'
-import type { ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
+import type { ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, Plan, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
 export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
 
 // ---------- Markdown ----------
@@ -565,8 +565,61 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     decks: new Set(quizDecks.map((d) => d.id)),
     problems: new Set(problems.map((p) => p.slug)),
     uiQuestions: new Set(uiQuestions.map((q) => q.id)),
+    javaExercises: new Set(exercises.map((e) => e.id)),
     complete: !opts.only?.length,
   })
+
+  // Generated paths: DSA lists by pattern and the Java four-week plan.
+  const generated: Plan[] = []
+  const byPattern = (filter: (p: ProblemData) => boolean) =>
+    patterns
+      .map((pt) => ({ title: pt.title, items: problems.filter((p) => p.pattern === pt.id && filter(p)).map((p) => ({ kind: 'problem' as const, ref: p.slug })) }))
+      .filter((s) => s.items.length)
+  const nc = problems.filter((p) => p.lists.includes('neetcode150'))
+  if (nc.length) {
+    generated.push({ id: 'dsa-neetcode-150', title: 'NeetCode 150', summary: `The ${nc.length} NeetCode 150 problems, pattern by pattern.`, order: 2, kind: 'list', section: 'dsa', generated: true, introHtml: await renderMarkdown('Work through one pattern at a time: read its cheat sheet, then solve its problems in order. Easy ones first is fine; skipping ahead to Hards early is not.'), sections: byPattern((p) => p.lists.includes('neetcode150')) })
+    // Essentials: about half of each pattern's NeetCode problems, earliest first.
+    const target = 75
+    const quota = new Map(patterns.map((pt) => [pt.id, Math.max(2, Math.round((nc.filter((p) => p.pattern === pt.id).length * target) / nc.length))]))
+    let picked = patterns.flatMap((pt) => nc.filter((p) => p.pattern === pt.id).sort((a, b) => a.order - b.order).slice(0, quota.get(pt.id)))
+    while (picked.length > target) {
+      const counts = new Map<string, number>()
+      for (const p of picked) counts.set(p.pattern, (counts.get(p.pattern) ?? 0) + 1)
+      const biggest = [...counts].sort((a, b) => b[1] - a[1])[0][0]
+      const drop = [...picked].reverse().find((p) => p.pattern === biggest)!
+      picked = picked.filter((p) => p !== drop)
+    }
+    const ess = new Set(picked.map((p) => p.slug))
+    generated.push({ id: 'dsa-essentials-75', title: `Essentials ${ess.size}`, summary: 'The core of every pattern, for when time is short.', order: 1, kind: 'plan', section: 'dsa', generated: true, introHtml: await renderMarkdown('Roughly half of each pattern, easiest first. If you finish this and keep it reviewed, you have seen every shape an interviewer is likely to draw from.'), sections: byPattern((p) => ess.has(p.slug)) })
+  }
+  const st = problems.filter((p) => p.lists.includes('striver'))
+  if (st.length) generated.push({ id: 'dsa-striver', title: "Striver's SDE sheet", summary: `The ${st.length} problems from Striver's sheet, grouped by pattern.`, order: 3, kind: 'list', section: 'dsa', generated: true, introHtml: '', sections: byPattern((p) => p.lists.includes('striver')) })
+
+  const javaTracks = tracks.filter((t) => t.section === 'java' && t.week).sort((a, b) => a.order - b.order)
+  if (javaTracks.length) {
+    const weeks = [...new Set(javaTracks.map((t) => t.week!))].sort((a, b) => a - b)
+    generated.push({
+      id: 'java-four-weeks',
+      title: 'Java in four weeks',
+      summary: 'Read each module, drill its deck, and make its exercises pass.',
+      order: 1,
+      kind: 'plan',
+      section: 'java',
+      generated: true,
+      introHtml: await renderMarkdown('About 90 minutes a day. Each module is read, then drilled with its flashcards, then practised in the companion repo (`java/`). Mark an exercise done once its tests pass locally.'),
+      sections: weeks.map((w) => ({
+        title: `Week ${w}: ${javaTracks.filter((t) => t.week === w).map((t) => t.title).join(', ')}`,
+        items: javaTracks
+          .filter((t) => t.week === w)
+          .flatMap((t) => [
+            ...articles.filter((a) => a.track === t.id).map((a) => ({ kind: 'read' as const, ref: a.slug })),
+            ...exercises.filter((e) => e.module === t.id).map((e) => ({ kind: 'java' as const, ref: e.id })),
+            ...quizDecks.filter((d) => d.module === t.id).map((d) => ({ kind: 'deck' as const, ref: d.id })),
+          ]),
+      })),
+    })
+  }
+  const allPlans = [...generated, ...frontend.manifest.plans].sort((a, b) => a.section.localeCompare(b.section) || a.order - b.order)
 
   const manifest: Manifest = {
     patterns,
@@ -576,6 +629,8 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     quizDecks: quizDecks.map(({ cards: _cards, ...meta }) => meta),
     exercises,
     frontend: frontend.manifest,
+    ui: uiQuestions.map(({ id, title, difficulty, category }) => ({ id, title, difficulty, category })),
+    plans: allPlans,
   }
   return { manifest, patternArticles, problems, articles, quizDecks, frontend, errors: report.errors, warnings: report.warnings }
 }

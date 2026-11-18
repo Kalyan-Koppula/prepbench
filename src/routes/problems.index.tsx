@@ -1,12 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
-import ProblemList from '../pages/ProblemList'
-
-type Search = { difficulty?: string; list?: string; status?: string }
-
-const pick = (v: unknown) => (typeof v === 'string' && v && v !== 'all' ? v : undefined)
+import { ItemList } from '../items/ItemList'
+import { validateNavSearch } from '../items/nav'
+import { manifest } from '../lib/content'
 
 export const Route = createFileRoute('/problems/')({
-  validateSearch: (s: Record<string, unknown>): Search => ({ difficulty: pick(s.difficulty), list: pick(s.list), status: pick(s.status) }),
+  validateSearch: validateNavSearch,
   head: () => ({ meta: [{ title: 'Problems · PrepBench' }] }),
-  component: ProblemList,
+  component: () => (
+    <ItemList
+      listId="dsa"
+      intro={<>{manifest.problems.length} problems across {manifest.patterns.length} patterns, covering NeetCode 150 and Striver's sheet.</>}
+    />
+  ),
 })

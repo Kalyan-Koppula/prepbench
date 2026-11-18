@@ -1,4 +1,6 @@
-import { ClientOnly, Link } from '@tanstack/react-router'
+import { ClientOnly } from '@tanstack/react-router'
+import { ItemNavBar, SolvedPanel } from '../items/ItemNav'
+import { ItemHeader } from '../fe/FeLayout'
 import { useEffect, useState } from 'react'
 import ExerciseWorkspace from '../components/ExerciseWorkspace'
 import { Spinner } from '../components/ui'
@@ -23,7 +25,7 @@ function ChecklistSection({
 
   return (
     <section className="mt-6">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">{title}</h2>
+      <h2 className="text-[15px] font-semibold">{title}</h2>
       <ul className="mt-2 space-y-1.5">
         {items.map((item, i) => {
           const key = `${prefix}-${i}`
@@ -45,34 +47,31 @@ function ChecklistSection({
 }
 
 export default function QuestionDetail({ question }: { question: Question }) {
+  const status = questionProgress.useAll()[question.id]?.status
+  // Show the rating panel when the tests go green during this visit.
+  const [initial, setInitial] = useState<string | undefined>('pending')
+  useEffect(() => setInitial(questionProgress.getProgress(question.id).status), [question.id])
+  const justSolved = status === 'solved' && initial !== 'pending' && initial !== 'solved'
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10">
-      <Link to="/frontend/questions" className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100">
-        ← Questions
-      </Link>
+    <div>
+      <ItemNavBar itemKey={`ui:${question.id}`} />
+      <div className="mx-auto max-w-7xl px-4 pt-6 pb-16">
+        <ItemHeader title={question.title} difficulty={question.difficulty} frequency="medium" extra={<span className="text-graphite">{question.category}</span>} />
 
-      <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">{question.title}</h1>
-        <span className="text-sm text-neutral-500 dark:text-neutral-400">
-          {question.difficulty} · {question.category}
-        </span>
-      </div>
+        <div className="max-w-3xl">
+          <p className="text-[15.5px] leading-relaxed">{question.problem}</p>
+          <ChecklistSection title="Requirements" questionId={question.id} prefix="req" items={question.requirements} />
+          <ChecklistSection title="Edge cases" questionId={question.id} prefix="edge" items={question.edgeCases} />
+        </div>
 
-      <div className="mt-6 max-w-3xl">
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Problem</h2>
-          <p className="mt-2 text-neutral-700 dark:text-neutral-300">{question.problem}</p>
-        </section>
+        {justSolved && <SolvedPanel className="mt-6 max-w-3xl" itemKey={`ui:${question.id}`} />}
 
-        <ChecklistSection title="Requirements" questionId={question.id} prefix="req" items={question.requirements} />
-        <ChecklistSection title="Edge Cases" questionId={question.id} prefix="edge" items={question.edgeCases} />
-      </div>
-
-      <div className="mt-8">
-        <ClientOnly fallback={<Spinner label="Loading workspace" />}>
-          <ExerciseWorkspace key={question.id} exercise={question} store={questionProgress} />
-        </ClientOnly>
+        <div className="mt-8">
+          <ClientOnly fallback={<Spinner label="Loading workspace" />}>
+            <ExerciseWorkspace key={question.id} exercise={question} store={questionProgress} />
+          </ClientOnly>
+        </div>
       </div>
     </div>
   )

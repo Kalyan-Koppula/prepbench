@@ -1,5 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ClientOnly, Link } from '@tanstack/react-router'
+import { revealSolution, SolvedPanel } from '../items/ItemNav'
+import { useTabParam } from '../items/nav'
+import { getNote, saveNote } from '../items/notes'
+import { useReviews } from '../items/review'
 import Split from '../components/Split'
 import { Button, cx, DifficultyText, Kbd, Spinner } from '../components/ui'
 import { LIST_LABELS, patternsById } from '../lib/content'
@@ -9,14 +13,10 @@ import {
   getRecord,
   markHint,
   markRevealed,
-  rateSolve,
   recordSubmit,
-  REVIEW_LADDER,
   saveCode,
-  saveNotes,
   useDsaProgress,
   type Lang,
-  type Rating,
 } from './progress'
 import { runInWorker, type RunHandle } from './runner'
 import type { CaseResult } from './runnerTypes'
@@ -88,7 +88,7 @@ function parseFields(problem: ProblemData, fields: CaseFields): TestCase {
 
 // ---------- Statement pane ----------
 
-type LeftTab = 'problem' | 'editorial' | 'notes'
+type LeftTab = 'problem' | 'solution' | 'notes'
 
 function Hints({ problem }: { problem: ProblemData }) {
   const [shown, setShown] = useState(0)
@@ -136,7 +136,13 @@ function Editorial({ problem, unlocked, mock }: { problem: ProblemData; unlocked
         <p className="mt-1 text-sm text-graphite">
           The editorial unlocks once you submit an accepted solution. Read it now if you're stuck. The problem will then come back for review tomorrow.
         </p>
-        <Button className="mt-4" onClick={() => markRevealed(problem.slug)}>
+        <Button
+          className="mt-4"
+          onClick={() => {
+            markRevealed(problem.slug)
+            revealSolution(`dsa:${problem.slug}`, false)
+          }}
+        >
           Show the editorial
         </Button>
       </div>
@@ -182,7 +188,8 @@ function Editorial({ problem, unlocked, mock }: { problem: ProblemData; unlocked
 }
 
 function Notes({ slug }: { slug: string }) {
-  const [text, setText] = useState(() => getRecord(slug)?.notes ?? '')
+  const key = `dsa:${slug}`
+  const [text, setText] = useState(() => getNote(key) ?? getRecord(slug)?.notes ?? '')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
@@ -197,7 +204,7 @@ function Notes({ slug }: { slug: string }) {
           const v = e.target.value
           setText(v)
           clearTimeout(timer.current)
-          timer.current = setTimeout(() => saveNotes(slug, v), 400)
+          timer.current = setTimeout(() => saveNote(key, v), 400)
         }}
         placeholder={'Idea: …\nTime: O(…)  Space: O(…)\nEdge cases: empty input, duplicates, …'}
         className="mt-3 min-h-64 flex-1 resize-none rounded-md border border-rule bg-raised p-3 font-mono text-[13px] leading-relaxed outline-none focus:border-accent"
@@ -207,13 +214,15 @@ function Notes({ slug }: { slug: string }) {
 }
 
 function StatementPane({ problem, mock, onClose }: { problem: ProblemData; mock: boolean; onClose?: () => void }) {
-  const [tab, setTab] = useState<LeftTab>('problem')
+  const [tabParam, setTab] = useTabParam('problem')
+  const tab = (['problem', 'solution', 'notes'].includes(tabParam) ? tabParam : 'problem') as LeftTab
   const record = useDsaProgress()[problem.slug]
-  const unlocked = record?.status === 'solved' || !!record?.revealed
+  const review = useReviews()[`dsa:${problem.slug}`]
+  const unlocked = record?.status === 'solved' || !!record?.revealed || !!review?.revealed
   const pattern = patternsById.get(problem.pattern)
   const tabs: { id: LeftTab; label: string }[] = [
     { id: 'problem', label: 'Problem' },
-    { id: 'editorial', label: 'Editorial' },
+    { id: 'solution', label: 'Solution' },
     { id: 'notes', label: 'Notes' },
   ]
   return (
@@ -278,7 +287,7 @@ function StatementPane({ problem, mock, onClose }: { problem: ProblemData; mock:
             {!mock && <Hints problem={problem} />}
           </>
         )}
-        {tab === 'editorial' && <Editorial problem={problem} unlocked={unlocked} mock={mock} />}
+        {tab === 'solution' && <Editorial problem={problem} unlocked={unlocked} mock={mock} />}
         {tab === 'notes' && <Notes slug={problem.slug} />}
       </div>
     </div>
@@ -356,11 +365,6 @@ function CaseChips({ results, selected, onSelect, labelPrefix = 'Case' }: { resu
   )
 }
 
-function dueText(dueAt: number | undefined) {
-  if (!dueAt) return 'later'
-  const days = Math.round((dueAt - Date.now()) / 86_400_000)
-  return days <= 1 ? 'tomorrow' : `in ${days} days`
-}
 
 function caseInputText(problem: ProblemData, t: TestCase) {
   if (problem.spec.kind === 'class') {
@@ -370,7 +374,7 @@ function caseInputText(problem: ProblemData, t: TestCase) {
   return problem.spec.params.map((p, i) => `${p.name} = ${formatValue((t as FunctionTest).args[i])}`).join('\n')
 }
 
-function ResultView({ problem, run, onRate, rated, mock }: { problem: ProblemData; run: RunState; onRate: (r: Rating) => void; rated: Rating | null; mock: boolean }) {
+function ResultView({ problem, run, mock }: { problem: ProblemData; run: RunState; mock: boolean }) {
   const [selected, setSelected] = useState(0)
   const firstFail = run.results.findIndex((r) => r.status === 'fail' || r.status === 'error' || r.status === 'timeout')
 
@@ -410,12 +414,6 @@ function ResultView({ problem, run, onRate, rated, mock }: { problem: ProblemDat
   const shownIndex = run.kind === 'submit' ? firstFail : selected
   const r = shownIndex >= 0 ? run.results[shownIndex] : undefined
   const t = shownIndex >= 0 ? run.cases[shownIndex] : undefined
-  const preview = (rating: Rating) => {
-    const prev = getRecord(problem.slug)?.rung ?? -1
-    const rung = prev === -1 ? { help: 0, struggled: 1, clean: 2 }[rating] : { help: 0, struggled: prev, clean: Math.min(prev + 1, REVIEW_LADDER.length - 1) }[rating]
-    const d = REVIEW_LADDER[rung]
-    return d === 1 ? 'tomorrow' : `in ${d} days`
-  }
 
   return (
     <div className="space-y-4" aria-live="polite">
@@ -429,33 +427,7 @@ function ResultView({ problem, run, onRate, rated, mock }: { problem: ProblemDat
         )}
       </div>
 
-      {run.kind === 'submit' && allPass && !mock && (
-        <div className="rounded-lg border border-rule bg-raised p-4">
-          {rated ? (
-            <p className="text-sm">
-              Saved. This problem will come back for review {dueText(getRecord(problem.slug)?.dueAt)}.{' '}
-              <Link to="/" className="text-accent underline underline-offset-4">
-                Back to today
-              </Link>
-            </p>
-          ) : (
-            <>
-              <p className="text-sm font-medium">How did that go? Your answer sets when it comes back for review.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => onRate('help')}>
-                  Needed help, review {preview('help')}
-                </Button>
-                <Button size="sm" onClick={() => onRate('struggled')}>
-                  Struggled, review {preview('struggled')}
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => onRate('clean')}>
-                  Clean, review {preview('clean')}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      {run.kind === 'submit' && allPass && !mock && <SolvedPanel itemKey={`dsa:${problem.slug}`} />}
 
       {run.kind === 'run' && <CaseChips results={run.results} selected={selected} onSelect={setSelected} />}
 
@@ -497,8 +469,6 @@ function ConsolePane({
   run,
   tab,
   setTab,
-  onRate,
-  rated,
   mock,
 }: {
   problem: ProblemData
@@ -507,8 +477,6 @@ function ConsolePane({
   run: RunState | null
   tab: 'cases' | 'result'
   setTab: (t: 'cases' | 'result') => void
-  onRate: (r: Rating) => void
-  rated: Rating | null
   mock: boolean
 }) {
   const [selected, setSelected] = useState(0)
@@ -599,7 +567,7 @@ function ConsolePane({
         )}
         {tab === 'result' &&
           (run ? (
-            <ResultView problem={problem} run={run} onRate={onRate} rated={rated} mock={mock} />
+            <ResultView problem={problem} run={run} mock={mock} />
           ) : (
             <p className="text-sm text-graphite">
               Run your code to see results here. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> runs the test cases. <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>↵</Kbd> submits.
@@ -626,7 +594,6 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
   const [fields, setFields] = useState<CaseFields[]>(() => problem.tests.sample.map((t) => toFields(problem, t)))
   const [run, setRun] = useState<RunState | null>(null)
   const [consoleTab, setConsoleTab] = useState<'cases' | 'result'>('cases')
-  const [rated, setRated] = useState<Rating | null>(null)
   const [startedAt] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
   const [showTimer, setShowTimer] = useState(true)
@@ -678,7 +645,6 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
       clearTimeout(saveTimer.current)
       saveCode(problem.slug, lang, code)
       setConsoleTab('result')
-      setRated(null)
 
       let cases: TestCase[]
       if (kind === 'run') {
@@ -718,10 +684,6 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
     [code, lang, fields, problem, onAccepted],
   )
 
-  const onRate = (rating: Rating) => {
-    rateSolve(problem.slug, rating, Date.now() - startedAt)
-    setRated(rating)
-  }
 
   const running = !!run?.running
 
@@ -771,7 +733,7 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
   )
 
   const consolePane = (
-    <ConsolePane problem={problem} fields={fields} setFields={setFields} run={run} tab={consoleTab} setTab={setConsoleTab} onRate={onRate} rated={rated} mock={mock} />
+    <ConsolePane problem={problem} fields={fields} setFields={setFields} run={run} tab={consoleTab} setTab={setConsoleTab} mock={mock} />
   )
 
   const [panelOpen, setPanelOpen] = useState(true)

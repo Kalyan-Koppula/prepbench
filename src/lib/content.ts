@@ -12,6 +12,8 @@ export const manifest: Manifest = Object.values(manifestModule)[0] ?? {
   quizDecks: [],
   exercises: [],
   frontend: { jsCategories: [], jsQuestions: [], outputCategories: [], outputQuestions: [], hooks: [], typeChallenges: [], plans: [] },
+  ui: [],
+  plans: [],
 }
 
 const problemLoaders = import.meta.glob<ProblemData>('../generated/problems/*.json', { import: 'default' })

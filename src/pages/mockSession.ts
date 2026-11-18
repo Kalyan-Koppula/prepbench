@@ -1,3 +1,4 @@
+import { emitActivity } from '../items/activity'
 import { useSyncExternalStore } from 'react'
 import { queuePush, registerStore } from '../lib/sync'
 import { getRecord } from '../dsa/progress'
@@ -143,6 +144,7 @@ export function endMock() {
   write(ended)
   writeHistory([ended, ...mockHistory()])
   queuePush('mock', ended.id, ended, ended.endedAt)
+  emitActivity({ type: 'mock', itemKey: 'mock:dsa', score: s.slugs.length ? Math.round((s.solved.length / s.slugs.length) * 100) : 0 })
 }
 
 export function clearMock() {

@@ -7,6 +7,9 @@ import { useTheme } from '../lib/theme'
 import type { TestResult } from '../lib/testRunner'
 import { Hints, ItemHeader, Locked, TabbedPane, usePanelClose, WorkspaceLayout } from './FeLayout'
 import { feKey, getFe, recordFeAttempt, saveFeCode, useFeProgress } from './progress'
+import { revealSolution, SolvedPanel } from '../items/ItemNav'
+import { NotesPane } from '../items/NotesPane'
+import { useReviews } from '../items/review'
 
 const CodeEditor = lazy(() => import('../dsa/CodeEditor'))
 
@@ -18,7 +21,9 @@ function Statement({ q }: { q: HookQuestionData }) {
   const close = usePanelClose()
   const progress = useFeProgress()
   const [revealed, setRevealed] = useState(false)
-  const unlocked = progress[feKey('hook', q.slug)]?.status === 'solved' || revealed
+  const review = useReviews()[`hook:${q.slug}`]
+  const solved = progress[feKey('hook', q.slug)]?.status === 'solved'
+  const unlocked = solved || revealed || !!review?.revealed
   return (
     <TabbedPane
       onClose={close}
@@ -39,7 +44,7 @@ function Statement({ q }: { q: HookQuestionData }) {
         },
         {
           id: 'tests',
-          label: 'Test code',
+          label: 'Tests',
           render: () => <pre className="overflow-x-auto rounded-md border border-rule bg-sunken p-3 font-mono text-[12.5px] leading-relaxed">{q.tests}</pre>,
         },
         {
@@ -53,9 +58,15 @@ function Statement({ q }: { q: HookQuestionData }) {
                 <div className="solution-code" dangerouslySetInnerHTML={{ __html: q.solutionHtml }} />
               </div>
             ) : (
-              <Locked onReveal={() => setRevealed(true)} />
+              <Locked
+                onReveal={() => {
+                  setRevealed(true)
+                  revealSolution(`hook:${q.slug}`, solved)
+                }}
+              />
             ),
         },
+        { id: 'notes', label: 'Notes', render: () => <NotesPane itemKey={`hook:${q.slug}`} /> },
       ]}
     />
   )
@@ -107,7 +118,7 @@ function Results({ results, running }: { results: TestResult[] | null; running: 
   )
 }
 
-export default function HookWorkspace({ q }: { q: HookQuestionData }) {
+export default function HookWorkspace({ q, banner }: { q: HookQuestionData; banner?: ReactNode }) {
   const theme = useTheme()
   // This component only renders on the client (see the route), so saved code
   // can be read synchronously. Swapping it in after mount would make Sandpack
@@ -131,6 +142,7 @@ export default function HookWorkspace({ q }: { q: HookQuestionData }) {
     <SandpackProvider template="react" theme={theme === 'dark' ? 'dark' : 'light'} files={files} customSetup={REACT_TEST_SETUP}>
       <WorkspaceLayout
         title={q.title}
+        banner={banner}
         left={<Statement q={q} />}
         editor={
           <div className="flex h-full flex-col bg-raised">
@@ -148,6 +160,7 @@ export default function HookWorkspace({ q }: { q: HookQuestionData }) {
               <div className="ml-auto">
                 <ReactTestRunner
                   codeVersion={code}
+                  label="Submit"
                   onResults={(r) => {
                     setResults(r)
                     const solved = r.length > 0 && r.every((x) => x.pass)
@@ -164,6 +177,7 @@ export default function HookWorkspace({ q }: { q: HookQuestionData }) {
         results={
           <div className="h-full overflow-y-auto bg-paper p-4">
             <Results results={results} running={false} />
+            {results && results.length > 0 && results.every((r) => r.pass) && <SolvedPanel className="mt-4" itemKey={`hook:${q.slug}`} />}
           </div>
         }
       />

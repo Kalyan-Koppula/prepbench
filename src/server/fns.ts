@@ -7,7 +7,7 @@ import { SESSION_COOKIE, SESSION_DAYS, sessionCookieOptions, userForToken, type 
 import { hashPassword, randomToken, sha256Hex, validatePassword, verifyPassword } from './password'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise', 'fe'])
+const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise', 'fe', 'review', 'notes'])
 const MAX_ROW_BYTES = 200_000
 
 class HttpError extends Error {
@@ -18,7 +18,7 @@ class HttpError extends Error {
   }
 }
 
-const authed = createMiddleware({ type: 'function' }).server(async ({ next }) => {
+export const authed = createMiddleware({ type: 'function' }).server(async ({ next }) => {
   const user = await userForToken(env.DB, getCookie(SESSION_COOKIE))
   if (!user) throw new HttpError(401, 'Sign in required')
   return next({ context: { user } })

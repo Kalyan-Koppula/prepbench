@@ -2,9 +2,10 @@
 // every local write queues a row, and rows are pushed in small batches. On
 // sign-in the server copy is pulled and applied, and anything only known
 // locally is pushed up.
+import { clearEventsQueue } from './events'
 import { deleteProgress, pullProgress, pushProgress, type Json, type ProgressRow } from '../server/fns'
 
-export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe'
+export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe' | 'review' | 'notes'
 
 export interface SyncStore {
   kind: Kind
@@ -99,6 +100,12 @@ export function stopSync() {
 
 export function clearLocalProgress() {
   pending.clear()
+  clearEventsQueue()
+  try {
+    localStorage.removeItem('prepbench-continue')
+  } catch {
+    // ignore
+  }
   for (const store of stores.values()) store.clear()
   try {
     localStorage.removeItem(USER_KEY)

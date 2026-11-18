@@ -1,3 +1,5 @@
+import { ItemLink, ItemNavBar } from '../items/ItemNav';
+import { useItemNav } from '../items/nav';
 import { Link } from "@tanstack/react-router";
 import { manifest, tracksById } from "../lib/content";
 import type { ArticleData } from "../lib/contentTypes";
@@ -112,13 +114,12 @@ export function ReadIndex() {
 }
 
 export function ArticlePage({ article: a }: { article: ArticleData }) {
-  const siblings = manifest.articles.filter((x) => x.track === a.track);
-  const i = siblings.findIndex((x) => x.slug === a.slug);
-  const prev = siblings[i - 1];
-  const next = siblings[i + 1];
-  const track = tracksById.get(a.track);
+  const nav = useItemNav(`article:${a.slug}`);
+  const { prev, next } = nav;
 
   return (
+    <>
+    <ItemNavBar itemKey={`article:${a.slug}`} className="sticky top-12 z-20" />
     <div className="mx-auto grid max-w-6xl gap-12 px-4 pb-24 lg:grid-cols-[200px_minmax(0,1fr)]">
       <aside className="hidden pt-12 lg:block">
         <nav className="sticky top-20 text-sm" aria-label="On this page">
@@ -138,12 +139,9 @@ export function ArticlePage({ article: a }: { article: ArticleData }) {
         </nav>
       </aside>
       <article className="min-w-0 pt-10">
-        <Link
-          to={track?.section === "java" ? "/java" : "/read"}
-          className="text-sm text-graphite hover:text-ink"
-        >
-          {track?.title ?? "Read"}
-        </Link>
+        <p className="text-sm text-graphite">
+          {tracksById.get(a.track)?.title ?? "Read"}
+        </p>
         <h1 className="mt-1 max-w-[22ch] text-3xl font-extrabold tracking-tight sm:text-4xl">
           {a.title}
         </h1>
@@ -158,27 +156,28 @@ export function ArticlePage({ article: a }: { article: ArticleData }) {
           aria-label="Articles in this track"
         >
           {prev ? (
-            <Link
-              to="/read/$slug"
-              params={{ slug: prev.slug }}
+            <ItemLink
+              item={prev}
+              search={nav.linkSearch}
               className="text-graphite hover:text-accent"
             >
               Previous: {prev.title}
-            </Link>
+            </ItemLink>
           ) : (
             <span />
           )}
           {next && (
-            <Link
-              to="/read/$slug"
-              params={{ slug: next.slug }}
+            <ItemLink
+              item={next}
+              search={nav.linkSearch}
               className="text-right text-graphite hover:text-accent"
             >
               Next: {next.title}
-            </Link>
+            </ItemLink>
           )}
         </nav>
       </article>
     </div>
+    </>
   );
 }

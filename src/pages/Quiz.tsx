@@ -1,5 +1,7 @@
+import { emitActivity } from '../items/activity'
+import { ItemNavBar } from '../items/ItemNav'
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, cx, Kbd, Spinner } from '../components/ui'
 import { loadQuizDeck, manifest } from '../lib/content'
 import type { QuizCard, QuizDeckData } from '../lib/contentTypes'
@@ -39,9 +41,19 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
   )
 
   const current = queue[index]
+  const unreported = useRef(0)
+  const report = useCallback(() => {
+    if (unreported.current) emitActivity({ type: 'cards', count: unreported.current })
+    unreported.current = 0
+  }, [])
+  useEffect(() => report, [report])
+  useEffect(() => {
+    if (started && !current) report()
+  }, [started, current, report])
   const rate = (rating: CardRating) => {
     if (!current) return
     rateCard(current.deck, current.id, rating)
+    unreported.current++
     setTally((t) => ({ ...t, [rating]: t[rating] + 1 }))
     setRevealed(false)
     // "Again" cards come back at the end of this session.
@@ -181,7 +193,12 @@ export const sectionOfDeck = (deckId: string): QuizSection => {
 
 export function DeckPage({ deck }: { deck: QuizDeckData }) {
   const cards = useMemo(() => deck.cards.map((c) => ({ ...c, deck: deck.id, deckTitle: deck.title })), [deck])
-  return <QuizSession cards={cards} title={deck.title} backTo={SECTION_HOME[sectionOfDeck(deck.id)]} />
+  return (
+    <>
+      <ItemNavBar itemKey={`deck:${deck.id}`} />
+      <QuizSession cards={cards} title={deck.title} backTo={SECTION_HOME[sectionOfDeck(deck.id)]} />
+    </>
+  )
 }
 
 // Every due card across all decks, loaded on the client.
@@ -207,5 +224,5 @@ export function ReviewAllPage({ section }: { section?: QuizSection }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decks])
   if (!decks) return <Spinner label="Loading cards" />
-  return <QuizSession cards={cards} title={section ? `Review: ${SECTION_HOME[section].label}` : 'Review'} backTo={section ? SECTION_HOME[section] : { to: '/', label: 'Today' }} />
+  return <QuizSession cards={cards} title={section ? `Flashcards: ${SECTION_HOME[section].label}` : 'Flashcards'} backTo={section ? SECTION_HOME[section] : { to: '/', label: 'Today' }} />
 }

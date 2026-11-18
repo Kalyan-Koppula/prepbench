@@ -51,7 +51,7 @@ export function Kbd({ children }: { children: ReactNode }) {
   )
 }
 
-export type Status = 'todo' | 'attempted' | 'solved' | 'due'
+export type Status = 'todo' | 'new' | 'attempted' | 'solved' | 'due' | 'mastered'
 
 export function statusOf(r: ProblemRecord | undefined, now = Date.now()): Status {
   if (!r) return 'todo'
@@ -61,6 +61,8 @@ export function statusOf(r: ProblemRecord | undefined, now = Date.now()): Status
 
 const statusLabel: Record<Status, string> = {
   todo: 'Not started',
+  new: 'Not started',
+  mastered: 'Mastered',
   attempted: 'Attempted',
   solved: 'Solved',
   due: 'Due for review',
@@ -79,6 +81,8 @@ export function StatusSquare({ status, className }: { status: Status; className?
         status === 'attempted' && 'border border-accent bg-accent-soft',
         status === 'solved' && 'bg-accent',
         status === 'due' && 'bg-mark ring-1 ring-mark-ink/30',
+        (status === 'todo' || status === 'new') && 'border border-rule-strong',
+        status === 'mastered' && 'bg-accent ring-2 ring-accent/35 ring-offset-1 ring-offset-paper',
         className,
       )}
     />

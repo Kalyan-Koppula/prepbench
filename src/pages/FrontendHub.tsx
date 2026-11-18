@@ -2,7 +2,11 @@ import { Link } from '@tanstack/react-router'
 import { Button, DifficultyText, ProgressBar, StatusSquare } from '../components/ui'
 import { primitives } from '../content/primitives'
 import { questions } from '../content/questions'
-import { planProgress, usePlanResolver } from '../fe/PlanPage'
+import { MockTrend } from '../items/gamify'
+import { ContinueCard, PlanCards } from '../items/hub'
+import { planProgress, plansOf } from '../items/plans'
+import { useStats } from '../lib/events'
+import { useItemStatus } from '../items/status'
 import { feKey, useFeProgress, type FeKind } from '../fe/progress'
 import { manifest } from '../lib/content'
 import { primitiveProgress, questionProgress } from '../lib/progress'
@@ -34,7 +38,7 @@ export default function FrontendHub() {
   const quiz = useQuizProgress()
   const ui = questionProgress.useAll()
   const primProgress = primitiveProgress.useAll()
-  const resolve = usePlanResolver()
+  const resolve = useItemStatus()
   const f = manifest.frontend
 
   const solved = (kind: FeKind, slugs: { slug: string }[]) => slugs.filter((x) => fe[feKey(kind, x.slug)]?.status === 'solved').length
@@ -43,8 +47,8 @@ export default function FrontendHub() {
   const cards = decks.reduce((s, d) => s + d.cardCount, 0)
   const learned = Object.values(quiz).filter((r) => deckIds.has(r.deck) && isLearned(r)).length
   const due = dueCards(quiz).filter(([, r]) => deckIds.has(r.deck)).length
-  const plans = f.plans.filter((p) => p.kind !== 'worksheet')
-  const worksheets = f.plans.filter((p) => p.kind === 'worksheet')
+  const worksheets = plansOf('frontend').filter((p) => p.kind === 'worksheet')
+  const stats = useStats()
   const uiSolved = questions.filter((q) => ui[q.id]?.status === 'solved').length
   const primSolved = primitives.filter((p) => primProgress[p.id]?.status === 'solved').length
   const tracks = manifest.tracks.filter((t) => t.section === 'frontend' && t.id !== 'playbook')
@@ -58,30 +62,8 @@ export default function FrontendHub() {
         </p>
       </header>
 
-      {plans.length > 0 && (
-        <section aria-labelledby="plans-h" className="mb-12">
-          <h2 id="plans-h" className="mb-3 font-semibold">
-            Study plans
-          </h2>
-          <ul className="grid gap-3 md:grid-cols-2">
-            {plans.map((p) => {
-              const { done, total } = planProgress(p, resolve)
-              return (
-                <li key={p.id}>
-                  <Link to="/frontend/plans/$id" params={{ id: p.id }} className="block h-full rounded-lg border border-rule bg-raised p-4 hover:border-accent">
-                    <span className="block font-bold tracking-tight">{p.title}</span>
-                    <span className="mt-0.5 block text-sm text-graphite">{p.summary}</span>
-                    <span className="mt-3 flex items-center gap-3 text-sm tabular-nums text-graphite">
-                      {done}/{total}
-                      <ProgressBar value={done} total={total} className="flex-1" />
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
+      <ContinueCard section="frontend" />
+      <PlanCards section="frontend" />
 
       <section aria-labelledby="round1-h" className="mb-12">
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-rule-strong pb-2">
@@ -94,6 +76,11 @@ export default function FrontendHub() {
             </Button>
           </Link>
         </div>
+        {stats?.mocks.some((m) => m.itemKey === 'mock:phone-screen') && (
+          <div className="mt-3 max-w-sm">
+            <MockTrend stats={stats} kind="mock:phone-screen" />
+          </div>
+        )}
         <ul>
           <PracticeRow to="/frontend/js" title="JS coding" summary="Implement debounce, Promise.all, deep clone, an event emitter, DOM traversal. Graded by tests in your browser." done={solved('js', f.jsQuestions)} total={f.jsQuestions.length} unit="solved" />
           <PracticeRow to="/frontend/output" title="What gets logged?" summary="Predict the console output: event loop, closures, this, coercion, prototypes." done={solved('output', f.outputQuestions)} total={f.outputQuestions.length} unit="correct" />
@@ -139,7 +126,7 @@ export default function FrontendHub() {
               const { done, total } = planProgress(w, resolve)
               return (
                 <li key={w.id} className="border-b border-rule">
-                  <Link to="/frontend/plans/$id" params={{ id: w.id }} className="flex items-center gap-3 py-2.5 hover:text-accent">
+                  <Link to="/plans/$id" params={{ id: w.id }} className="flex items-center gap-3 py-2.5 hover:text-accent">
                     <span className="min-w-0 flex-1 truncate font-medium">{w.title}</span>
                     <span className="shrink-0 text-sm tabular-nums text-graphite">
                       {done}/{total}
@@ -169,7 +156,7 @@ export default function FrontendHub() {
               const s = ui[q.id]?.status
               return (
                 <li key={q.id} className="border-b border-rule">
-                  <Link to="/frontend/questions/$id" params={{ id: q.id }} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
+                  <Link to="/frontend/questions/$id" params={{ id: q.id }} search={{ from: 'list:ui' }} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
                     <StatusSquare status={s === 'solved' ? 'solved' : s === 'in-progress' ? 'attempted' : 'todo'} />
                     <span className="min-w-0 flex-1 truncate font-medium group-hover:text-accent">{q.title}</span>
                     <span className="hidden text-sm text-graphite sm:inline">{q.category}</span>

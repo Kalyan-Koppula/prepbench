@@ -8,7 +8,7 @@ export const Route = createFileRoute('/quiz/')({
   validateSearch: (s: Record<string, unknown>): { section?: QuizSection } => ({
     section: typeof s.section === 'string' && SECTIONS.includes(s.section) ? (s.section as QuizSection) : undefined,
   }),
-  head: () => ({ meta: [{ title: 'Review · PrepBench' }] }),
+  head: () => ({ meta: [{ title: 'Flashcards · PrepBench' }] }),
   component: function QuizIndex() {
     const { section } = Route.useSearch()
     return (

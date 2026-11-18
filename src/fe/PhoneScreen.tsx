@@ -1,3 +1,4 @@
+import { emitActivity } from '../items/activity'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Button, cx, Spinner } from '../components/ui'
@@ -159,7 +160,14 @@ export default function PhoneScreen() {
   }
 
   const go = (step: Session['step']) => setSession({ ...session, step })
-  const end = () => setSession({ ...session, step: 3, endedAt: session.endedAt ?? Date.now() })
+  const end = () => {
+    if (!session.endedAt) {
+      const outs = session.outputs.length ? Object.values(session.outputCorrect).filter(Boolean).length / session.outputs.length : 0
+      const theory = session.cards.length ? Object.values(session.cardResults).filter(Boolean).length / session.cards.length : 0
+      emitActivity({ type: 'mock', itemKey: 'mock:phone-screen', score: Math.round((session.jsSolved ? 50 : 0) + outs * 25 + theory * 25) })
+    }
+    setSession({ ...session, step: 3, endedAt: session.endedAt ?? Date.now() })
+  }
 
   const banner = (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-rule bg-raised px-4 text-sm">

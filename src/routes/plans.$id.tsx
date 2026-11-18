@@ -1,10 +1,10 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import PlanPage from '../fe/PlanPage'
-import { manifest } from '../lib/content'
+import { plansById } from '../items/plans'
+import PlanPage from '../pages/PlanPage'
 
-export const Route = createFileRoute('/frontend/plans/$id')({
+export const Route = createFileRoute('/plans/$id')({
   loader: ({ params }) => {
-    const plan = manifest.frontend.plans.find((p) => p.id === params.id)
+    const plan = plansById.get(params.id)
     if (!plan) throw notFound()
     return plan
   },

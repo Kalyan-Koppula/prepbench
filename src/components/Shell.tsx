@@ -1,19 +1,86 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { XpToasts } from '../items/gamify'
+import { dueKeys } from '../items/nav'
+import { useReviews } from '../items/review'
 import { useSession } from '../lib/session'
+import { useClientValue } from '../lib/useClientValue'
 import { setTheme, useTheme } from '../lib/theme'
 import { cx, Kbd } from './ui'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
 
 const links = [
-  { to: '/', label: 'Today', exact: true },
-  { to: '/problems', label: 'Problems' },
-  { to: '/mock', label: 'Mock' },
+  { to: '/', label: 'Today' },
+  { to: '/dsa', label: 'DSA' },
   { to: '/frontend', label: 'Frontend' },
   { to: '/java', label: 'Java' },
+  { to: '/review', label: 'Review' },
   { to: '/read', label: 'Read' },
 ] as const
+
+// Section highlighting follows the item, not just the URL prefix.
+const SECTION_PREFIX: Record<string, RegExp> = {
+  '/dsa': /^\/(dsa|problems|mock)(\/|$)/,
+  '/frontend': /^\/frontend(\/|$)/,
+  '/java': /^\/java(\/|$)/,
+}
+
+function isActive(to: string, pathname: string) {
+  if (to === '/') return pathname === '/'
+  return SECTION_PREFIX[to]?.test(pathname) ?? (pathname === to || pathname.startsWith(`${to}/`))
+}
+
+function DueCount() {
+  const reviews = useReviews()
+  const n = useClientValue(() => dueKeys(reviews).length, 0)
+  if (!n) return null
+  return (
+    <span className="ml-1 rounded-sm bg-mark px-1 text-[11px] font-semibold tabular-nums text-mark-ink" aria-label={`${n} due`}>
+      {n}
+    </span>
+  )
+}
+
+const SHORTCUTS: [string, string][] = [
+  ['⌘ K', 'Search everything'],
+  ['[  ]', 'Previous / next item in the current list'],
+  ['u', 'Next unsolved item'],
+  ['⌘ ↵', 'Run or submit'],
+  ['Space', 'Flip a flashcard'],
+  ['1 2 3', 'Rate a flashcard: again, hard, good'],
+  ['?', 'This help'],
+]
+
+function KeyboardHelp({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="kbd-h">
+      <button type="button" className="absolute inset-0 bg-ink/30" aria-label="Close" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-lg border border-rule bg-raised p-5 shadow-xl">
+        <h2 id="kbd-h" className="font-bold tracking-tight">
+          Keyboard shortcuts
+        </h2>
+        <dl className="mt-3 divide-y divide-rule text-sm">
+          {SHORTCUTS.map(([k, d]) => (
+            <div key={k} className="flex items-center justify-between gap-4 py-2">
+              <dt className="text-graphite">{d}</dt>
+              <dd className="flex gap-1">
+                {k.split(' ').filter(Boolean).map((x) => (
+                  <Kbd key={x}>{x}</Kbd>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  )
+}
 
 export function Wordmark() {
   // Two stacked squares: one solved, one due. The board's vocabulary in miniature.
@@ -100,6 +167,7 @@ function UserMenu() {
 
 function MobileMenu({ onClose }: { onClose: () => void }) {
   const { user, logout } = useSession()
+  const pathname = useLocation({ select: (l) => l.pathname })
   return (
     // Sits below the sticky header so the header's close button stays visible.
     <div className="fixed inset-x-0 top-12 bottom-0 z-20 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -110,13 +178,12 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
             <li key={l.to}>
               <Link
                 to={l.to}
-                activeOptions={{ exact: 'exact' in l && l.exact }}
                 onClick={onClose}
-                className="block py-3 text-base"
-                activeProps={{ className: 'font-semibold text-ink' }}
-                inactiveProps={{ className: 'text-graphite' }}
+                aria-current={isActive(l.to, pathname) ? 'page' : undefined}
+                className={cx('flex items-center py-3 text-base', isActive(l.to, pathname) ? 'font-semibold text-ink' : 'text-graphite')}
               >
                 {l.label}
+                {l.to === '/review' && <DueCount />}
               </Link>
             </li>
           ))}
@@ -150,6 +217,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 export default function Shell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const pathname = useLocation({ select: (l) => l.pathname })
   useEffect(() => setMenuOpen(false), [pathname])
   const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
@@ -160,6 +228,11 @@ export default function Shell({ children }: { children: ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setPaletteOpen((o) => !o)
+      } else if (e.key === '?' && !e.metaKey && !e.ctrlKey) {
+        const t = e.target as HTMLElement | null
+        if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.closest('.monaco-editor, .cm-editor'))) return
+        e.preventDefault()
+        setHelpOpen((o) => !o)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -194,12 +267,11 @@ export default function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={l.to}
                 to={l.to}
-                activeOptions={{ exact: 'exact' in l && l.exact }}
-                className="rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5"
-                activeProps={{ className: 'bg-sunken font-semibold text-ink' }}
-                inactiveProps={{ className: 'text-graphite hover:text-ink' }}
+                aria-current={isActive(l.to, pathname) ? 'page' : undefined}
+                className={cx('flex items-center rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5', isActive(l.to, pathname) ? 'bg-sunken font-semibold text-ink' : 'text-graphite hover:text-ink')}
               >
                 {l.label}
+                {l.to === '/review' && <DueCount />}
               </Link>
             ))}
           </nav>
@@ -235,6 +307,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
+      {helpOpen && <KeyboardHelp onClose={() => setHelpOpen(false)} />}
+      <XpToasts />
       {paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette onClose={() => setPaletteOpen(false)} />

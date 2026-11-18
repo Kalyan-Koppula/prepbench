@@ -1,6 +1,7 @@
 import { ClientOnly } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import Split from '../components/Split'
+import { useTabParam } from '../items/nav'
 import { Button, cx, DifficultyText, Spinner } from '../components/ui'
 import type { Difficulty, Frequency } from '../lib/contentTypes'
 
@@ -87,7 +88,7 @@ export interface PaneTab {
 }
 
 export function TabbedPane({ tabs, onClose, className }: { tabs: PaneTab[]; onClose?: () => void; className?: string }) {
-  const [active, setActive] = useState(tabs[0]?.id)
+  const [active, setActive] = useTabParam(tabs[0]?.id ?? 'problem')
   const tab = tabs.find((t) => t.id === active) ?? tabs[0]
   return (
     <div className={cx('flex h-full flex-col bg-paper', className)}>
@@ -182,10 +183,11 @@ const CloseContext = createContext<(() => void) | undefined>(undefined)
 export const usePanelClose = () => useContext(CloseContext)
 
 export function Locked({ onReveal, what = 'solution' }: { onReveal: () => void; what?: string }) {
+  // Opening it early brings the question back for review tomorrow.
   return (
     <div className="max-w-md rounded-lg border border-dashed border-rule-strong p-5">
       <h2 className="font-semibold">Solve it first</h2>
-      <p className="mt-1 text-sm text-graphite">The {what} unlocks once your tests pass. Open it now if you're stuck.</p>
+      <p className="mt-1 text-sm text-graphite">The {what} unlocks once you solve it. Open it now if you're stuck; the question will come back for review tomorrow.</p>
       <Button className="mt-4" onClick={onReveal}>
         Show the {what}
       </Button>

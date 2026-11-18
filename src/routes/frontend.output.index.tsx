@@ -1,16 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { FeList } from '../fe/FeList'
-import { manifest } from '../lib/content'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ItemList } from '../items/ItemList'
+import { validateNavSearch } from '../items/nav'
 
 export const Route = createFileRoute('/frontend/output/')({
+  validateSearch: validateNavSearch,
   head: () => ({ meta: [{ title: 'What gets logged? · PrepBench' }] }),
   component: () => (
-    <FeList
-      kind="output"
-      title="What gets logged?"
-      intro="Read the snippet, type the exact console output, then read why. Every answer here was produced by running the code in two JavaScript engines."
-      rows={manifest.frontend.outputQuestions}
-      categories={manifest.frontend.outputCategories}
+    <ItemList
+      listId="output" header={<Link to="/frontend" className="text-sm text-graphite hover:text-ink">Frontend</Link>}
+      intro={"Read the snippet, type the exact console output, then read why. Every answer was produced by running the code in two JavaScript engines."}
     />
   ),
 })
