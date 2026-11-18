@@ -306,3 +306,21 @@ kbd {
     animation: none;
   }
 }
+
+@keyframes pb-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.pb-bob {
+  animation: pb-bob 1.6s steps(2, jump-none) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-bob {
+    animation: none;
+  }
+}

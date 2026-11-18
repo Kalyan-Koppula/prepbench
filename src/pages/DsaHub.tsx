@@ -1,3 +1,4 @@
+import { QuestMap } from '../items/QuestMap'
 import { Link, useNavigate } from '@tanstack/react-router'
 import Board from '../components/Board'
 import { Button, ProgressBar } from '../components/ui'
@@ -33,6 +34,7 @@ export default function DsaHub() {
         </div>
       </header>
 
+      <QuestMap quest="dsa" />
       <ContinueCard section="dsa" />
       <PlanCards section="dsa" />
 

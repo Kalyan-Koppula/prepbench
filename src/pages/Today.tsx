@@ -1,3 +1,4 @@
+import { Party } from '../items/QuestMap'
 import { Link } from '@tanstack/react-router'
 import Board from '../components/Board'
 import { StatusSquare } from '../components/ui'
@@ -138,6 +139,10 @@ export default function Today() {
               </ul>
             </Panel>
           )}
+
+          <Panel title="Your party">
+            <Party />
+          </Panel>
 
           <Panel title="Your paths">
             <ul className="grid gap-3 sm:grid-cols-3">

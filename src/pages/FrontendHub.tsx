@@ -1,3 +1,4 @@
+import { QuestMap } from '../items/QuestMap'
 import { Link } from '@tanstack/react-router'
 import { Button, DifficultyText, ProgressBar, StatusSquare } from '../components/ui'
 import { primitives } from '../content/primitives'
@@ -62,6 +63,7 @@ export default function FrontendHub() {
         </p>
       </header>
 
+      <QuestMap quest="frontend" />
       <ContinueCard section="frontend" />
       <PlanCards section="frontend" />
 

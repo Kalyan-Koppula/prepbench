@@ -1,3 +1,4 @@
+import { QuestMap } from '../items/QuestMap'
 import { Link } from '@tanstack/react-router'
 import { Button, cx, ProgressBar } from '../components/ui'
 import { ContinueCard, PlanCards } from '../items/hub'
@@ -120,6 +121,7 @@ export default function JavaHub() {
         </div>
       </header>
 
+      <QuestMap quest="java" />
       <ContinueCard section="java" />
       <PlanCards section="java" />
 
