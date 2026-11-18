@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, cx } from '../components/ui'
 import { emitActivity } from './activity'
+import { isCombo, useComboText } from '../lib/keys'
 import { useGoToItem, useItemNav, type NavSearch } from './nav'
 import { getItem, itemRoute, KIND_LABEL, type Item } from './registry'
 import { previewDays, rateItem, revealItem, type Rating } from './review'
@@ -51,7 +52,6 @@ function rememberVisit(key: string, search: NavSearch) {
 
 // ---------- The bar on top of every item page ----------
 
-const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 export function ItemNavBar({ itemKey, className }: { itemKey: string; className?: string }) {
   const nav = useItemNav(itemKey)
@@ -59,18 +59,21 @@ export function ItemNavBar({ itemKey, className }: { itemKey: string; className?
 
   useEffect(() => rememberVisit(itemKey, nav.linkSearch), [itemKey, nav.linkSearch])
 
+  // Capture phase so the combo still works while the code editor has focus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
-      if (e.key === ']' && nav.next) go(nav.next, nav.linkSearch)
-      else if (e.key === '[' && nav.prev) go(nav.prev, nav.linkSearch)
-      else if (e.key === 'u' && nav.nextUnsolved) go(nav.nextUnsolved, nav.linkSearch)
-      else return
+      const target = isCombo(e, 'next') ? nav.next : isCombo(e, 'prev') ? nav.prev : isCombo(e, 'unsolved') ? nav.nextUnsolved : undefined
+      if (!isCombo(e, 'next') && !isCombo(e, 'prev') && !isCombo(e, 'unsolved')) return
       e.preventDefault()
+      e.stopPropagation()
+      if (target) go(target, nav.linkSearch)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [nav, go])
+  const kNext = useComboText('next')
+  const kPrev = useComboText('prev')
+  const kUnsolved = useComboText('unsolved')
 
   const step = 'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[13px] text-graphite hover:bg-sunken hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent'
   return (
@@ -82,16 +85,16 @@ export function ItemNavBar({ itemKey, className }: { itemKey: string; className?
         <span className="truncate">{nav.label}</span>
       </Link>
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        <button type="button" className={step} disabled={!nav.prev} onClick={() => nav.prev && go(nav.prev, nav.linkSearch)} title={nav.prev ? `Previous: ${nav.prev.title} ( [ )` : 'No previous item'}>
+        <button type="button" className={step} disabled={!nav.prev} onClick={() => nav.prev && go(nav.prev, nav.linkSearch)} title={nav.prev ? `Previous: ${nav.prev.title} (${kPrev})` : 'No previous item'}>
           <span aria-hidden>‹</span> <span className="hidden sm:inline">Prev</span>
         </button>
         <span className="min-w-14 text-center text-xs tabular-nums text-faint" aria-live="polite">
           {nav.position ? `${nav.position} of ${nav.total}` : `${nav.total} left`}
         </span>
-        <button type="button" className={step} disabled={!nav.next} onClick={() => nav.next && go(nav.next, nav.linkSearch)} title={nav.next ? `Next: ${nav.next.title} ( ] )` : 'End of the list'}>
+        <button type="button" className={step} disabled={!nav.next} onClick={() => nav.next && go(nav.next, nav.linkSearch)} title={nav.next ? `Next: ${nav.next.title} (${kNext})` : 'End of the list'}>
           <span className="hidden sm:inline">Next</span> <span aria-hidden>›</span>
         </button>
-        <button type="button" className={cx(step, 'hidden md:inline-flex')} disabled={!nav.nextUnsolved} onClick={() => nav.nextUnsolved && go(nav.nextUnsolved, nav.linkSearch)} title={nav.nextUnsolved ? `Next unsolved: ${nav.nextUnsolved.title} ( u )` : 'Everything here is solved'}>
+        <button type="button" className={cx(step, 'hidden md:inline-flex')} disabled={!nav.nextUnsolved} onClick={() => nav.nextUnsolved && go(nav.nextUnsolved, nav.linkSearch)} title={nav.nextUnsolved ? `Next unsolved: ${nav.nextUnsolved.title} (${kUnsolved})` : 'Everything here is solved'}>
           Next unsolved
         </button>
       </div>

@@ -4,6 +4,7 @@ import { XpToasts } from '../items/gamify'
 import { dueKeys } from '../items/nav'
 import { useReviews } from '../items/review'
 import { useSession } from '../lib/session'
+import { useComboKeys } from '../lib/keys'
 import { useClientValue } from '../lib/useClientValue'
 import { setTheme, useTheme } from '../lib/theme'
 import { cx, Kbd } from './ui'
@@ -42,17 +43,28 @@ function DueCount() {
   )
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['⌘ K', 'Search everything'],
-  ['[  ]', 'Previous / next item in the current list'],
-  ['u', 'Next unsolved item'],
-  ['⌘ ↵', 'Run or submit'],
-  ['Space', 'Flip a flashcard'],
-  ['1 2 3', 'Rate a flashcard: again, hard, good'],
-  ['?', 'This help'],
-]
+// Keys are space-separated caps; anything app-wide is a combination so it
+// works inside the code editor too.
+function useShortcutRows(): [string, string][] {
+  const next = useComboKeys('next').join(' ')
+  const prev = useComboKeys('prev').join(' ')
+  const unsolved = useComboKeys('unsolved').join(' ')
+  const mod = next.startsWith('⌥') ? '⌘' : 'Ctrl'
+  return [
+    [`${mod} K`, 'Search everything'],
+    [next, 'Next item in the current list'],
+    [prev, 'Previous item'],
+    [unsolved, 'Next unsolved item'],
+    [`${mod} ↵`, 'Run code'],
+    [`${mod} ⇧ ↵`, 'Submit (DSA problems)'],
+    ['Space', 'Flip a flashcard (on deck pages)'],
+    ['1 2 3', 'Rate a flashcard: again, hard, good'],
+    ['?', 'This help (outside the editor)'],
+  ]
+}
 
 function KeyboardHelp({ onClose }: { onClose: () => void }) {
+  const rows = useShortcutRows()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -66,7 +78,7 @@ function KeyboardHelp({ onClose }: { onClose: () => void }) {
           Keyboard shortcuts
         </h2>
         <dl className="mt-3 divide-y divide-rule text-sm">
-          {SHORTCUTS.map(([k, d]) => (
+          {rows.map(([k, d]) => (
             <div key={k} className="flex items-center justify-between gap-4 py-2">
               <dt className="text-graphite">{d}</dt>
               <dd className="flex gap-1">
