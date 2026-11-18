@@ -307,20 +307,75 @@ kbd {
   }
 }
 
-@keyframes pb-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
+/* ---------- Quest map: the Academy of Practice ---------- */
+/* Each scene element carries both palettes; the theme picks one, no JS. */
+.qm-floor { --qm-sky0: var(--qm-d-sky0); --qm-sky1: var(--qm-d-sky1); --qm-far: var(--qm-d-far); --qm-near: var(--qm-d-near); --qm-T: var(--qm-d-T); --qm-U: var(--qm-d-U); --qm-B: var(--qm-d-B); --qm-D: var(--qm-d-D); --qm-band: var(--qm-d-band); --qm-text: var(--qm-d-text); --qm-muted: var(--qm-d-muted); --qm-accent: var(--qm-d-accent); --qm-road-p: #e9cf8f; --qm-road-q: #b08f52; }
+[data-theme='dark'] .qm-floor { --qm-sky0: var(--qm-n-sky0); --qm-sky1: var(--qm-n-sky1); --qm-far: var(--qm-n-far); --qm-near: var(--qm-n-near); --qm-T: var(--qm-n-T); --qm-U: var(--qm-n-U); --qm-B: var(--qm-n-B); --qm-D: var(--qm-n-D); --qm-band: var(--qm-n-band); --qm-text: var(--qm-n-text); --qm-muted: var(--qm-n-muted); --qm-accent: var(--qm-n-accent); --qm-road-p: #8f7d57; --qm-road-q: #5e4f35; }
+.qm-n { display: none; }
+[data-theme='dark'] .qm-n { display: block; }
+[data-theme='dark'] .qm-d { display: none; }
+[data-theme='dark'] .qm-prop { filter: url(#qm-night); }
+
+.px-box {
+  --px: 3px;
+  --px-c: #0c0a17;
+  margin: var(--px);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--px-c),
+    0 var(--px) 0 0 var(--px-c),
+    calc(-1 * var(--px)) 0 0 0 var(--px-c),
+    var(--px) 0 0 0 var(--px-c);
 }
-.pb-bob {
-  animation: pb-bob 1.6s steps(2, jump-none) infinite;
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  max-width: 360px;
+  background: #ffd84a;
+  color: #2a1a00;
+  font: 800 13px/1 var(--font-mono);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin: 3px 3px 7px;
+  box-shadow:
+    inset 0 3px 0 #fff1a8,
+    0 4px 0 #c98f1d,
+    0 -3px 0 #0c0a17,
+    0 7px 0 #0c0a17,
+    -3px 0 0 #0c0a17,
+    3px 0 0 #0c0a17;
 }
+.px-btn:hover { background: #ffe27a; }
+.px-btn:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 3px 0 #fff1a8, 0 -3px 0 #0c0a17, 0 3px 0 #0c0a17, -3px 0 0 #0c0a17, 3px 0 0 #0c0a17;
+}
+.px-btn:focus-visible { outline: 3px solid #fff6e0; outline-offset: 5px; }
+
+.qm-node .qm-stone { transition: none; }
+.qm-node:hover .qm-stone { transform: translateY(-3px); }
+.qm-node:focus-visible { outline: none; }
+.qm-node:focus-visible .qm-stone { outline: 3px solid #1a1328; outline-offset: 2px; box-shadow: 0 0 0 7px #ffd84a; }
+.qm-node:focus-visible .qm-label { text-decoration: underline; }
+
+@keyframes qm-fa { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes qm-fb { 0% { opacity: 0; } 50% { opacity: 1; } }
+.qm-fa { animation: qm-fa var(--qm-dur, 1s) steps(1, end) infinite; }
+.qm-fb { animation: qm-fb var(--qm-dur, 1s) steps(1, end) infinite; }
+@keyframes qm-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.125); } }
+.qm-pulse { animation: qm-pulse 0.8s steps(1, end) infinite; }
+@keyframes qm-twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.95; } }
+.qm-twinkle { animation: qm-twinkle 3s steps(1, end) infinite; }
+@keyframes qm-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.qm-float { animation: qm-float 2.4s steps(1, end) infinite; }
+@keyframes qm-drift { from { transform: translateX(-24px); } to { transform: translateX(24px); } }
+.qm-drift { animation: qm-drift 40s linear infinite alternate; }
+@keyframes qm-blink { 0%, 70% { opacity: 0; } 75%, 100% { opacity: 1; } }
+.qm-blink { animation: qm-blink 1.6s steps(1, end) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .pb-bob {
-    animation: none;
-  }
+  .qm-anim, .qm-anim * { animation: none !important; }
+  .qm-anim .qm-fb { display: none; }
+  .qm-anim .qm-fa { opacity: 1 !important; }
 }

@@ -35,11 +35,11 @@ const present = (s: (StageDef | null)[]) => s.filter((x): x is StageDef => !!x)
 // ---------- DSA ----------
 
 const DSA_ACTS: [string, string[]][] = [
-  ['The Linear Lands', ['arrays-hashing', 'two-pointers', 'sliding-window', 'stack', 'binary-search', 'linked-list']],
-  ['The Forest of Trees', ['trees', 'bst', 'tries', 'heap']],
-  ['The Maze', ['backtracking', 'graphs', 'advanced-graphs']],
-  ['The Tower of Subproblems', ['dp-1d', 'dp-2d', 'greedy']],
-  ['The Outer Isles', ['intervals', 'math-geometry', 'bit-manipulation', 'strings']],
+  ['The Great Library', ['arrays-hashing', 'two-pointers', 'sliding-window', 'stack', 'binary-search', 'linked-list']],
+  ['The Whispering Wood', ['trees', 'bst', 'tries', 'heap']],
+  ['The Labyrinth Below', ['backtracking', 'graphs', 'advanced-graphs']],
+  ['The Observatory', ['dp-1d', 'dp-2d', 'greedy']],
+  ['The Moonlit Isles', ['intervals', 'math-geometry', 'bit-manipulation', 'strings']],
 ]
 
 function dsaQuest(): QuestDef {
@@ -47,17 +47,17 @@ function dsaQuest(): QuestDef {
   const extra = manifest.patterns.map((p) => p.id).filter((id) => !listed.has(id))
   const acts = DSA_ACTS.map(([name, ids], i) => [name, i === DSA_ACTS.length - 1 ? [...ids, ...extra] : ids] as const)
   const stages = acts.flatMap(([, ids], act) => present(ids.map((id) => col(`pattern:${id}`, act))))
-  stages.push({ id: 'boss:dsa', title: 'The Mock Interview', act: acts.length - 1, keys: [], link: { to: '/mock' }, boss: { kind: 'mock', mock: 'mock:dsa', to: '/mock' } })
+  stages.push({ id: 'boss:dsa', title: 'The Grand Examination', act: acts.length - 1, keys: [], link: { to: '/mock' }, boss: { kind: 'mock', mock: 'mock:dsa', to: '/mock' } })
   return { id: 'dsa', name: 'Algomancer', realm: 'Realm of Algorithms', acts: acts.map(([n]) => n), stages }
 }
 
 // ---------- Frontend ----------
 
 const FE_ACTS: [string, string[]][] = [
-  ['The Language', ['js:functions', 'output:scope-hoisting', 'output:this-binding', 'js:objects', 'output:objects-references', 'output:coercion-equality']],
-  ['The Async Wilds', ['js:promises', 'output:event-loop', 'output:async-await', 'js:polyfills']],
-  ['The Pattern Guild', ['output:prototypes-classes', 'js:patterns', 'output:iterators-generators', 'js:strings', 'js:dom']],
-  ['The React Citadel', ['hooks', 'types', 'ui']],
+  ['The Scriptorium', ['js:functions', 'output:scope-hoisting', 'output:this-binding', 'js:objects', 'output:objects-references', 'output:coercion-equality']],
+  ['The Owl Tower', ['js:promises', 'output:event-loop', 'output:async-await', 'js:polyfills']],
+  ["The Enchanters' Workshop", ['output:prototypes-classes', 'js:patterns', 'output:iterators-generators', 'js:strings', 'js:dom']],
+  ['The Great Hall', ['hooks', 'types', 'ui']],
 ]
 
 function frontendQuest(): QuestDef {
@@ -65,13 +65,13 @@ function frontendQuest(): QuestDef {
   const extra = [...collectionsById.values()].filter((c) => c.section === 'frontend' && !listed.has(c.id) && (c.id.startsWith('js:') || c.id.startsWith('output:'))).map((c) => c.id)
   const acts = FE_ACTS.map(([name, ids], i) => [name, i === 2 ? [...ids, ...extra] : ids] as const)
   const stages = acts.flatMap(([, ids], act) => present(ids.map((id) => col(id, act, id.startsWith('output:') ? `Output: ${collectionsById.get(id)?.title}` : undefined))))
-  stages.push({ id: 'boss:fe', title: 'The Phone Screen', act: acts.length - 1, keys: [], link: { to: '/frontend/mock' }, boss: { kind: 'mock', mock: 'mock:phone-screen', to: '/frontend/mock' } })
+  stages.push({ id: 'boss:fe', title: 'The Viva', act: acts.length - 1, keys: [], link: { to: '/frontend/mock' }, boss: { kind: 'mock', mock: 'mock:phone-screen', to: '/frontend/mock' } })
   return { id: 'frontend', name: 'Pixelsmith', realm: 'Realm of the Browser', acts: acts.map(([n]) => n), stages }
 }
 
 // ---------- Java ----------
 
-const JAVA_ACTS = ['Week 1: The Language', 'Week 2: The Runtime', 'Week 3: The Spring Valley', 'Week 4: The Keep']
+const JAVA_ACTS = ['Week 1: The Gatehouse Road', 'Week 2: The Forge', 'Week 3: The Spring Greenhouse', 'Week 4: The Keep']
 
 function javaQuest(): QuestDef {
   const tracks = manifest.tracks.filter((t) => t.section === 'java').sort((a, b) => a.order - b.order)
@@ -119,6 +119,8 @@ export interface QuestState {
   progress: number // 0..1 of all items finished
   mastery: number // 0..1 of finished items mastered
   freshness: number // 0..1 of finished items not overdue
+  stars: number
+  points: number // house points: 10 per star, 25 per cleared stage
 }
 
 const RANKS: [number, string][] = [
@@ -173,5 +175,7 @@ export function questState(def: QuestDef, statusOf: StatusOf, stats: Stats | nul
     progress: all ? doneAll / all : 0,
     mastery: doneAll ? mastered / doneAll : 0,
     freshness: doneAll ? 1 - due / doneAll : 1,
+    stars,
+    points: 10 * stars + 25 * cleared,
   }
 }
