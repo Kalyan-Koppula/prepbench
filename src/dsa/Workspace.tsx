@@ -183,6 +183,13 @@ function Editorial({ problem, unlocked, mock }: { problem: ProblemData; unlocked
         </div>
         <div className="solution-code" dangerouslySetInnerHTML={{ __html: lang === 'ts' ? problem.solution.tsHtml : problem.solution.jsHtml }} />
       </section>
+      {problem.brute && (
+        <details className="mt-6">
+          <summary className="cursor-pointer text-[15px] font-semibold">Brute force</summary>
+          <p className="mt-1 mb-2 text-sm text-graphite">The slower approach from the editorial, checked against the same tests.</p>
+          <div className="solution-code" dangerouslySetInnerHTML={{ __html: lang === 'ts' ? problem.brute.tsHtml : problem.brute.jsHtml }} />
+        </details>
+      )}
     </div>
   )
 }

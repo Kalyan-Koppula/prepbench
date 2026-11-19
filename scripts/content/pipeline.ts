@@ -370,6 +370,7 @@ async function buildProblem(dir: string, patternId: string, root: string, report
       tsHtml: await highlight(solutionTs.trim(), 'ts'),
       jsHtml: await highlight(solutionJsPretty.trim(), 'js'),
     },
+    ...(bruteTs ? { brute: { tsHtml: await highlight(bruteTs.trim(), 'ts'), jsHtml: await highlight(stripTypes(bruteTs).trim(), 'js') } } : {}),
     starter: { ts: starterCode(spec, 'ts'), js: starterCode(spec, 'js') },
     ...(checkerJs ? { checker: checkerJs } : {}),
     tests: { sample, hidden },

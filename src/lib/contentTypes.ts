@@ -80,6 +80,7 @@ export interface ProblemData extends ProblemMeta {
   statementHtml: string
   editorialHtml: string
   solution: { ts: string; js: string; tsHtml: string; jsHtml: string }
+  brute?: { tsHtml: string; jsHtml: string } // the slower approach, verified against the same tests
   starter: { ts: string; js: string }
   checker?: string // plain JS source defining `check`
   tests: { sample: TestCase[]; hidden: TestCase[] }
