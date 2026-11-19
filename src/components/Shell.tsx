@@ -6,7 +6,7 @@ import { useReviews } from '../items/review'
 import { useSession } from '../lib/session'
 import { useComboKeys } from '../lib/keys'
 import { useClientValue } from '../lib/useClientValue'
-import { setTheme, useTheme } from '../lib/theme'
+import { toggleTheme, useTheme } from '../lib/theme'
 import { Modal } from './Modal'
 import { cx, Kbd } from './ui'
 
@@ -117,7 +117,7 @@ function ThemeToggle() {
   return (
     <button
       type="button"
-      onClick={() => setTheme(next)}
+      onClick={toggleTheme}
       className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken hover:text-ink"
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}

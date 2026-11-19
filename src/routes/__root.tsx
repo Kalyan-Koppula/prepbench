@@ -3,8 +3,9 @@ import Shell from '../components/Shell'
 import appCss from '../index.css?url'
 import { SessionProvider } from '../lib/session'
 
-// Runs before first paint so the theme never flashes.
-const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('prepbench-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()`
+// Runs before first paint, right after the color-scheme <meta>, so a pinned
+// scheme never flashes. Without JS the page simply follows the system.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('prepbench-theme');if(t==='light'||t==='dark')document.querySelector('meta[name="color-scheme"]').content=t}catch(e){}`
 
 export const Route = createRootRoute({
   head: () => ({
@@ -32,6 +33,7 @@ function RootComponent() {
   return (
     <html lang="en">
       <head>
+        <meta name="color-scheme" content="light dark" suppressHydrationWarning />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>

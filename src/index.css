@@ -1,56 +1,52 @@
 @import 'tailwindcss';
 
-/* Dark mode follows [data-theme] on <html>, set before paint by index.html. */
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Dark mode follows the colour scheme: the system preference, unless the user
+   pinned one, which a pre-paint script writes to <meta name="color-scheme">.
+   Colours use light-dark(); this variant covers the few non-colour branches. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(:has(meta[name='color-scheme'][content='light'])) *) {
+      @slot;
+    }
+  }
+  &:where(:root:has(meta[name='color-scheme'][content='dark']) *) {
+    @slot;
+  }
+}
 
 /* ---------- Tokens ----------
    "Squared notebook": cool paper, fountain-pen ink, one highlighter.
    Ink blue marks progress; highlighter yellow marks what's due. */
 :root {
-  --paper: #f7f8fa;
-  --raised: #ffffff;
-  --sunken: #eef0f4;
-  --ink: #18202f;
-  --graphite: #586173;
-  --faint: #8a93a5;
-  --rule: #dde1e8;
-  --rule-strong: #c5cbd6;
-  --accent: #2a44c9;
-  --accent-soft: #dfe4fb;
-  --accent-ink: #ffffff;
-  --mark: #ffe45c;
-  --mark-ink: #3a3000;
-  --easy: #13795b;
-  --medium: #9a5a00;
-  --hard: #b42343;
-  --pass: #13795b;
-  --fail: #b42343;
-  --grid-line: rgb(42 68 201 / 0.06);
-  color-scheme: light;
+  --paper: light-dark(#f7f8fa, #0f1420);
+  --raised: light-dark(#ffffff, #161c2a);
+  --sunken: light-dark(#eef0f4, #0b0f19);
+  --ink: light-dark(#18202f, #e6e9f0);
+  --graphite: light-dark(#586173, #a2abbd);
+  --faint: light-dark(#8a93a5, #6f7a90);
+  --rule: light-dark(#dde1e8, #262f44);
+  --rule-strong: light-dark(#c5cbd6, #36415a);
+  --accent: light-dark(#2a44c9, #8fa2ff);
+  --accent-soft: light-dark(#dfe4fb, #1f2a52);
+  --accent-ink: light-dark(#ffffff, #0f1420);
+  --mark: light-dark(#ffe45c, #e9d44c);
+  --mark-ink: light-dark(#3a3000, #2a2300);
+  --easy: light-dark(#13795b, #4cc59a);
+  --medium: light-dark(#9a5a00, #e0a245);
+  --hard: light-dark(#b42343, #f27390);
+  --pass: light-dark(#13795b, #4cc59a);
+  --fail: light-dark(#b42343, #f27390);
+  --grid-line: light-dark(rgb(42 68 201 / 0.06), rgb(143 162 255 / 0.05));
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
 }
 
-[data-theme='dark'] {
-  --paper: #0f1420;
-  --raised: #161c2a;
-  --sunken: #0b0f19;
-  --ink: #e6e9f0;
-  --graphite: #a2abbd;
-  --faint: #6f7a90;
-  --rule: #262f44;
-  --rule-strong: #36415a;
-  --accent: #8fa2ff;
-  --accent-soft: #1f2a52;
-  --accent-ink: #0f1420;
-  --mark: #e9d44c;
-  --mark-ink: #2a2300;
-  --easy: #4cc59a;
-  --medium: #e0a245;
-  --hard: #f27390;
-  --pass: #4cc59a;
-  --fail: #f27390;
-  --grid-line: rgb(143 162 255 / 0.05);
-  color-scheme: dark;
-}
 
 @theme inline {
   --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
@@ -146,12 +142,8 @@ kbd {
 /* ---------- Shiki (dual theme via CSS variables) ---------- */
 .shiki,
 .shiki span {
-  color: var(--shiki-light);
+  color: light-dark(var(--shiki-light), var(--shiki-dark));
   background-color: transparent !important;
-}
-[data-theme='dark'] .shiki,
-[data-theme='dark'] .shiki span {
-  color: var(--shiki-dark);
 }
 
 /* ---------- Long-form text: statements, editorials, articles ---------- */
@@ -309,12 +301,21 @@ kbd {
 
 /* ---------- Quest map: the Academy of Practice ---------- */
 /* Each scene element carries both palettes; the theme picks one, no JS. */
-.qm-floor { --qm-sky0: var(--qm-d-sky0); --qm-sky1: var(--qm-d-sky1); --qm-far: var(--qm-d-far); --qm-near: var(--qm-d-near); --qm-T: var(--qm-d-T); --qm-U: var(--qm-d-U); --qm-B: var(--qm-d-B); --qm-D: var(--qm-d-D); --qm-band: var(--qm-d-band); --qm-text: var(--qm-d-text); --qm-muted: var(--qm-d-muted); --qm-accent: var(--qm-d-accent); --qm-road-p: #e9cf8f; --qm-road-q: #b08f52; }
-[data-theme='dark'] .qm-floor { --qm-sky0: var(--qm-n-sky0); --qm-sky1: var(--qm-n-sky1); --qm-far: var(--qm-n-far); --qm-near: var(--qm-n-near); --qm-T: var(--qm-n-T); --qm-U: var(--qm-n-U); --qm-B: var(--qm-n-B); --qm-D: var(--qm-n-D); --qm-band: var(--qm-n-band); --qm-text: var(--qm-n-text); --qm-muted: var(--qm-n-muted); --qm-accent: var(--qm-n-accent); --qm-road-p: #8f7d57; --qm-road-q: #5e4f35; }
+.qm-floor { --qm-sky0: light-dark(var(--qm-d-sky0), var(--qm-n-sky0)); --qm-sky1: light-dark(var(--qm-d-sky1), var(--qm-n-sky1)); --qm-far: light-dark(var(--qm-d-far), var(--qm-n-far)); --qm-near: light-dark(var(--qm-d-near), var(--qm-n-near)); --qm-T: light-dark(var(--qm-d-T), var(--qm-n-T)); --qm-U: light-dark(var(--qm-d-U), var(--qm-n-U)); --qm-B: light-dark(var(--qm-d-B), var(--qm-n-B)); --qm-D: light-dark(var(--qm-d-D), var(--qm-n-D)); --qm-band: light-dark(var(--qm-d-band), var(--qm-n-band)); --qm-text: light-dark(var(--qm-d-text), var(--qm-n-text)); --qm-muted: light-dark(var(--qm-d-muted), var(--qm-n-muted)); --qm-accent: light-dark(var(--qm-d-accent), var(--qm-n-accent)); --qm-road-p: light-dark(#e9cf8f, #8f7d57); --qm-road-q: light-dark(#b08f52, #5e4f35); }
 .qm-n { display: none; }
-[data-theme='dark'] .qm-n { display: block; }
-[data-theme='dark'] .qm-d { display: none; }
-[data-theme='dark'] .qm-prop { filter: url(#qm-night); }
+/* Non-colour branches: the night scene shows for the dark scheme (system or pinned). */
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(meta[name='color-scheme'][content='light'])) {
+    .qm-n { display: block; }
+  .qm-d { display: none; }
+  .qm-prop { filter: url(#qm-night); }
+  }
+}
+:root:has(meta[name='color-scheme'][content='dark']) {
+  .qm-n { display: block; }
+  .qm-d { display: none; }
+  .qm-prop { filter: url(#qm-night); }
+}
 
 .px-box {
   --px: 3px;
