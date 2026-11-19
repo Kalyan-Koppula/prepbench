@@ -14,7 +14,7 @@ Do:
 - Index loops (`for (let i = 0; i < n; i++)`) and `while` loops. `for (const x of arr)` is fine when the index is not needed.
 - Arrays, `Map`, `Set`, small classes for nodes and helpers, plain functions.
 - Count arrays for fixed alphabets: `const count = new Array(26).fill(0)` with `s.charCodeAt(i) - 97`.
-- Explicit lookups: `if (map.has(k)) { ... map.get(k) ... }`, or read into a local and compare with `undefined`.
+- Explicit lookups: read into a local and compare with `undefined`. When the key is certainly present (it is in the window), `map.get(k) as number` is fine; it reads like `map.get(k)` in Java.
 - Temporary variables for swaps. Build 2-D arrays with a loop.
 - Short comments that say *why*, never what.
 
