@@ -463,3 +463,10 @@ label:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error,
 .user-invalid-fallback {
   border-color: var(--fail);
 }
+
+/* Off-screen groups in long lists skip layout and paint until scrolled near.
+   contain-intrinsic-size keeps the scrollbar stable and remembers the real size. */
+.pb-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 600px;
+}

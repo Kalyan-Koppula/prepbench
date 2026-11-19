@@ -137,7 +137,7 @@ export function ItemList({ listId, intro, header }: { listId: ListId; intro: Rea
       )}
 
       <div className="mt-6 space-y-10">
-        {cols.map((c) => {
+        {cols.map((c, index) => {
           const col = collectionsById.get(c)
           const rows = filtered.filter((i) => i.collection === c)
           if (!rows.length) return null
@@ -146,7 +146,8 @@ export function ItemList({ listId, intro, header }: { listId: ListId; intro: Rea
           const m = mastery(c)
           const r = collectionRoute(c)
           return (
-            <section key={c} aria-label={col?.title}>
+            // Groups past the first two start below the fold: let the browser skip their layout and paint.
+            <section key={c} aria-label={col?.title} className={index >= 2 ? 'pb-deferred' : undefined}>
               {showCats && (
                 <div className="flex items-end justify-between gap-4 border-b border-rule-strong pb-2">
                   <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
