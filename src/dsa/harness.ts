@@ -315,7 +315,7 @@ function floatEqual(a: unknown, b: unknown): boolean {
 }
 
 const key = (v: unknown) => JSON.stringify(v)
-const sortByKey = (arr: unknown[]) => [...arr].sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0))
+const sortByKey = (arr: unknown[]) => arr.toSorted((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0))
 
 export type Checker = (args: unknown[], output: unknown, expected: unknown) => boolean | string
 

@@ -163,7 +163,7 @@ export function questState(def: QuestDef, statusOf: StatusOf, stats: Stats | nul
   const current = firstOpen < 0 ? stages.length : firstOpen
   const cleared = stages.filter((s) => s.cleared).length
   const frac = cleared / Math.max(1, stages.length)
-  const rank = current === stages.length ? 'Legend' : [...RANKS].reverse().find(([t]) => frac >= t)![1]
+  const rank = current === stages.length ? 'Legend' : RANKS.findLast(([t]) => frac >= t)![1]
   const stars = stages.reduce((n, s) => n + s.stars, 0)
   return {
     def,

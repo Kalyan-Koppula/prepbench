@@ -17,8 +17,7 @@ export function runJsInWorker(req: JsRunRequest, testCount: number, onUpdate: (s
   const state: JsRunState = { running: true, results: Array.from({ length: testCount }, () => null) }
   let timer: ReturnType<typeof setTimeout> | undefined
   let finished = false
-  let settle!: (s: JsRunState) => void
-  const done = new Promise<JsRunState>((r) => (settle = r))
+  const { promise: done, resolve: settle } = Promise.withResolvers<JsRunState>()
 
   const finish = () => {
     if (finished) return

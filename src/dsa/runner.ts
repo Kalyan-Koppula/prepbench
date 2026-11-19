@@ -20,8 +20,7 @@ export function runInWorker(req: RunRequest, onUpdate: (results: CaseResult[]) =
   const results: CaseResult[] = req.cases.map(() => ({ status: 'pending' }))
   let current = -1
   let timer: ReturnType<typeof setTimeout> | undefined
-  let settle!: (o: RunOutcome) => void
-  const done = new Promise<RunOutcome>((resolve) => (settle = resolve))
+  const { promise: done, resolve: settle } = Promise.withResolvers<RunOutcome>()
   let finished = false
 
   const finish = (outcome: RunOutcome) => {
