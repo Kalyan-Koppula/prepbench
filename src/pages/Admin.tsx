@@ -6,7 +6,7 @@ import { useSession } from '../lib/session'
 import type { Role } from '../server/auth'
 import { createUser, deleteUser, updateUser, type AdminUser } from '../server/fns'
 
-const field = 'h-9 w-full rounded-md border border-rule bg-raised px-3 text-sm outline-none focus:border-accent'
+const field = 'h-9 w-full rounded-md border border-rule bg-raised px-3 text-sm outline-none focus:border-accent user-invalid:border-fail'
 
 function when(t: number | null) {
   return t ? formatFullDate(t) : 'Never'
@@ -46,15 +46,15 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="text-graphite">Name</span>
-          <input required value={name} onChange={(e) => setName(e.target.value)} className={cx(field, 'mt-1')} />
+          <input name="new-user-name" autoComplete="off" required value={name} onChange={(e) => setName(e.target.value)} className={cx(field, 'mt-1')} />
         </label>
         <label className="block text-sm">
           <span className="text-graphite">Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={cx(field, 'mt-1')} />
+          <input type="email" name="new-user-email" autoComplete="off" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} className={cx(field, 'mt-1')} />
         </label>
         <label className="block text-sm">
           <span className="text-graphite">Password (10+ characters)</span>
-          <input type="text" autoComplete="off" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} className={cx(field, 'mt-1 font-mono')} />
+          <input type="text" name="new-user-password" autoComplete="off" spellCheck={false} required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} className={cx(field, 'mt-1 font-mono')} />
         </label>
         <label className="block text-sm">
           <span className="text-graphite">Role</span>

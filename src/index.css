@@ -451,3 +451,15 @@ dialog.pb-modal.pb-sheet-top {
     }
   }
 }
+
+/* Field errors appear only after interaction (see components/forms.tsx). */
+.pb-field-error {
+  display: none;
+}
+label:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error,
+.pb-field:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error {
+  display: block;
+}
+.user-invalid-fallback {
+  border-color: var(--fail);
+}
