@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router'
 import { SECTION_HUB } from '../items/plans'
 import { allItems, collectionsById, itemRoute, KIND_LABEL, LISTS } from '../items/registry'
 import { manifest } from '../lib/content'
+import { Modal } from './Modal'
 import { cx, DifficultyText } from './ui'
 import type { Difficulty } from '../lib/contentTypes'
 
@@ -79,17 +80,12 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 px-4 pt-[12vh]" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search"
-        className="w-full max-w-xl overflow-hidden rounded-lg border border-rule-strong bg-raised shadow-2xl"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+    <Modal onClose={onClose} label="Search" className="pb-sheet-palette w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-lg border border-rule-strong bg-raised text-ink shadow-2xl">
         <input
-          autoFocus
+          data-autofocus
           role="combobox"
+          aria-label="Search problems, patterns, articles"
+          aria-autocomplete="list"
           aria-expanded="true"
           aria-controls="palette-results"
           aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
@@ -107,8 +103,6 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               setActive((a) => Math.max(a - 1, 0))
             } else if (e.key === 'Enter') {
               go(results[active])
-            } else if (e.key === 'Escape') {
-              onClose()
             }
           }}
           placeholder="Search problems, patterns, articles…"
@@ -136,7 +130,6 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-      </div>
-    </div>
+    </Modal>
   )
 }

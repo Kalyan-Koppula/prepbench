@@ -1,5 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { XpToasts } from '../items/gamify'
 import { dueKeys } from '../items/nav'
 import { useReviews } from '../items/review'
@@ -7,6 +7,7 @@ import { useSession } from '../lib/session'
 import { useComboKeys } from '../lib/keys'
 import { useClientValue } from '../lib/useClientValue'
 import { setTheme, useTheme } from '../lib/theme'
+import { Modal } from './Modal'
 import { cx, Kbd } from './ui'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
@@ -65,32 +66,33 @@ function useShortcutRows(): [string, string][] {
 
 function KeyboardHelp({ onClose }: { onClose: () => void }) {
   const rows = useShortcutRows()
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="kbd-h">
-      <button type="button" className="absolute inset-0 bg-ink/30" aria-label="Close" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-lg border border-rule bg-raised p-5 shadow-xl">
+    <Modal onClose={onClose} labelledBy="kbd-h" className="w-full max-w-md rounded-lg border border-rule bg-raised p-5 text-ink shadow-xl">
+      <div className="flex items-start justify-between gap-4">
         <h2 id="kbd-h" className="font-bold tracking-tight">
           Keyboard shortcuts
         </h2>
-        <dl className="mt-3 divide-y divide-rule text-sm">
-          {rows.map(([k, d]) => (
-            <div key={k} className="flex items-center justify-between gap-4 py-2">
-              <dt className="text-graphite">{d}</dt>
-              <dd className="flex gap-1">
-                {k.split(' ').filter(Boolean).map((x) => (
-                  <Kbd key={x}>{x}</Kbd>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <form method="dialog">
+          <button type="submit" data-autofocus className="-mt-1 -mr-1 grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken" aria-label="Close">
+            <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        </form>
       </div>
-    </div>
+      <dl className="mt-3 divide-y divide-rule text-sm">
+        {rows.map(([k, d]) => (
+          <div key={k} className="flex items-center justify-between gap-4 py-2">
+            <dt className="text-graphite">{d}</dt>
+            <dd className="flex gap-1">
+              {k.split(' ').filter(Boolean).map((x) => (
+                <Kbd key={x}>{x}</Kbd>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Modal>
   )
 }
 
@@ -137,43 +139,54 @@ function ThemeToggle() {
 function UserMenu() {
   const { user, loading, logout } = useSession()
   const [open, setOpen] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   if (loading || !user) return null
   const initial = (user.name || user.email).charAt(0).toUpperCase()
+  const close = () => panel.current?.hidePopover()
+  // A disclosure, not an ARIA menu: a short list users Tab through. popover="auto"
+  // gives light dismiss, Esc and focus return; anchor positioning places it.
   return (
-    <div className="relative">
+    <>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
+        popoverTarget="user-menu"
         aria-expanded={open}
         aria-label={`Account menu for ${user.name}`}
-        className="grid size-8 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent hover:brightness-95"
+        className="pb-anchor-user grid size-8 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent hover:brightness-95"
       >
         {initial}
       </button>
-      {open && (
-        <>
-          <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div role="menu" className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-rule bg-raised py-1 text-sm shadow-lg">
-            <div className="border-b border-rule px-3 py-2">
-              <div className="truncate font-medium">{user.name}</div>
-              <div className="truncate text-xs text-graphite">{user.email}</div>
-            </div>
-            <Link to="/account" role="menuitem" onClick={() => setOpen(false)} className="block px-3 py-1.5 hover:bg-sunken">
-              Account
-            </Link>
-            {user.role === 'admin' && (
-              <Link to="/admin" role="menuitem" onClick={() => setOpen(false)} className="block px-3 py-1.5 hover:bg-sunken">
-                Manage users
-              </Link>
-            )}
-            <button type="button" role="menuitem" onClick={logout} className="block w-full px-3 py-1.5 text-left hover:bg-sunken">
-              Sign out
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+      <div
+        id="user-menu"
+        ref={panel}
+        popover="auto"
+        onToggle={(e) => setOpen(e.newState === 'open')}
+        className="pb-user-menu w-56 rounded-md border border-rule bg-raised py-1 text-sm text-ink shadow-lg"
+      >
+        <div className="border-b border-rule px-3 py-2">
+          <div className="truncate font-medium">{user.name}</div>
+          <div className="truncate text-xs text-graphite">{user.email}</div>
+        </div>
+        <Link to="/account" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
+          Account
+        </Link>
+        {user.role === 'admin' && (
+          <Link to="/admin" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
+            Manage users
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            close()
+            logout()
+          }}
+          className="block w-full px-3 py-1.5 text-left hover:bg-sunken"
+        >
+          Sign out
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -181,10 +194,18 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
   const { user, logout } = useSession()
   const pathname = useLocation({ select: (l) => l.pathname })
   return (
-    // Sits below the sticky header so the header's close button stays visible.
-    <div className="fixed inset-x-0 top-12 bottom-0 z-20 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-      <button type="button" className="absolute inset-0 bg-ink/30" aria-label="Close menu" onClick={onClose} />
-      <nav className="absolute inset-x-0 top-0 border-b border-rule bg-paper px-4 pt-1 pb-3 shadow-lg" aria-label="Main">
+    <Modal onClose={onClose} label="Menu" className="pb-sheet-top w-full border-b border-rule bg-paper px-4 pt-2 pb-3 text-ink shadow-lg md:hidden">
+      <div className="flex items-center justify-between">
+        <Wordmark />
+        <form method="dialog">
+          <button type="submit" data-autofocus className="grid size-9 place-items-center rounded-md text-graphite hover:bg-sunken" aria-label="Close menu">
+            <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        </form>
+      </div>
+      <nav aria-label="Main">
         <ul className="divide-y divide-rule">
           {links.map((l) => (
             <li key={l.to}>
@@ -222,7 +243,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
           )}
         </ul>
       </nav>
-    </div>
+    </Modal>
   )
 }
 
