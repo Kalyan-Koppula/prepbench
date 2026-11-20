@@ -383,28 +383,31 @@ kbd {
 
 /* Native modal dialogs (components/Modal.tsx). Reset the UA box, keep the page
    behind from scrolling without touching html/body overflow. */
-dialog.pb-modal {
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-}
-dialog.pb-modal:modal {
-  overscroll-behavior: contain; /* scroll inside the dialog doesn't chain to the page */
-  max-height: calc(100dvh - 2rem);
-}
-dialog.pb-modal::backdrop {
-  background: color-mix(in oklab, var(--ink) 30%, transparent);
-  overflow: hidden; /* make ::backdrop a scroll container so overscroll-behavior applies */
-  overscroll-behavior: contain;
-}
-dialog.pb-modal.pb-sheet-palette {
-  margin-block: 12vh auto;
-}
-dialog.pb-modal.pb-sheet-top {
-  margin: 0 auto auto;
-  max-width: none;
+/* In a layer so Tailwind utilities on the element (bg-*, px-*, border-*) win. */
+@layer components {
+  dialog.pb-modal {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  dialog.pb-modal:modal {
+    overscroll-behavior: contain; /* scroll inside the dialog doesn't chain to the page */
+    max-height: calc(100dvh - 2rem);
+  }
+  dialog.pb-modal::backdrop {
+    background: color-mix(in oklab, var(--ink) 30%, transparent);
+    overflow: hidden; /* make ::backdrop a scroll container so overscroll-behavior applies */
+    overscroll-behavior: contain;
+  }
+  dialog.pb-modal.pb-sheet-palette {
+    margin-block: 12vh auto;
+  }
+  dialog.pb-modal.pb-sheet-top {
+    margin: 0 auto auto;
+    max-width: none;
+  }
 }
 
 /* The account popover sits under its trigger via CSS anchor positioning
