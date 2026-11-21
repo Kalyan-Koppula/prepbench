@@ -3,6 +3,7 @@
 // sign-in the server copy is pulled and applied, and anything only known
 // locally is pushed up.
 import { clearEventsQueue } from './events'
+import { isNetworkError, markReachable } from './network'
 import { deleteProgress, pullProgress, pushProgress, type Json, type ProgressRow } from '../server/fns'
 
 export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe' | 'review' | 'notes'
@@ -17,8 +18,12 @@ export interface SyncStore {
 }
 
 const USER_KEY = 'prepbench-user'
+// Unsent rows are persisted so work done offline survives a reload and is
+// pushed once a connection (and a session) comes back.
+const PENDING_KEY = 'prepbench-sync-pending'
 const stores = new Map<Kind, SyncStore>()
 const pending = new Map<string, ProgressRow>()
+const rowKey = (kind: string, key: string) => `${kind}\u0000${key}`
 let activeUser: string | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let flushing = false
@@ -27,13 +32,33 @@ export function registerStore(store: SyncStore) {
   stores.set(store.kind, store)
 }
 
+function savePending() {
+  try {
+    if (pending.size) localStorage.setItem(PENDING_KEY, JSON.stringify([...pending.values()]))
+    else localStorage.removeItem(PENDING_KEY)
+  } catch {
+    // Storage full or blocked; rows still go out from memory.
+  }
+}
+
+function loadPending() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(PENDING_KEY) ?? '[]') as ProgressRow[]
+    for (const r of rows) if (!pending.has(rowKey(r.kind, r.key))) pending.set(rowKey(r.kind, r.key), r)
+  } catch {
+    // ignore
+  }
+}
+
 export function queuePush(kind: Kind, key: string, data: unknown, updatedAt = Date.now()) {
-  pending.set(`${kind}\u0000${key}`, { kind, key, data: data as Json, updated_at: updatedAt })
+  pending.set(rowKey(kind, key), { kind, key, data: data as Json, updated_at: updatedAt })
+  savePending()
   schedule(600)
 }
 
 export function queueDelete(kind: Kind, key: string) {
-  pending.delete(`${kind}\u0000${key}`)
+  pending.delete(rowKey(kind, key))
+  savePending()
   if (activeUser) deleteProgress({ data: { kind, key } }).catch(() => {})
 }
 
@@ -48,11 +73,14 @@ async function flush() {
   const rows = [...pending.values()]
   try {
     await pushProgress({ data: { rows } })
+    markReachable(true)
     for (const r of rows) {
-      const k = `${r.kind}\u0000${r.key}`
+      const k = rowKey(r.kind, r.key)
       if (pending.get(k) === r) pending.delete(k)
     }
-  } catch {
+    savePending()
+  } catch (err) {
+    if (isNetworkError(err)) markReachable(false)
     schedule(15_000)
   } finally {
     flushing = false
@@ -85,6 +113,9 @@ export async function startSync(userId: string) {
       for (const [key, data] of Object.entries(local)) {
         if (!(key in remote)) queuePush(store.kind, key, data)
       }
+      // Rows still waiting to go up (edited offline) are newer than the
+      // server copy; keep the local version.
+      for (const key of Object.keys(remote)) if (pending.has(rowKey(store.kind, key))) delete remote[key]
       if (Object.keys(remote).length) store.applyRemote(remote)
     }
   } catch {
@@ -100,6 +131,7 @@ export function stopSync() {
 
 export function clearLocalProgress() {
   pending.clear()
+  savePending()
   clearEventsQueue()
   try {
     localStorage.removeItem('prepbench-continue')
@@ -115,6 +147,7 @@ export function clearLocalProgress() {
 }
 
 if (typeof window !== 'undefined') {
+  loadPending()
   window.addEventListener('online', () => schedule(0))
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush()

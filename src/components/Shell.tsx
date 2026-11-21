@@ -1,13 +1,16 @@
-import { Link, useLocation } from '@tanstack/react-router'
+import { Link, useLocation, useRouter } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { XpToasts } from '../items/gamify'
 import { dueKeys } from '../items/nav'
 import { useReviews } from '../items/review'
 import { useSession } from '../lib/session'
 import { useComboKeys } from '../lib/keys'
+import { useOnline } from '../lib/network'
+import { startPwa, takeOfflinePath } from '../lib/pwa'
 import { useClientValue } from '../lib/useClientValue'
 import { toggleTheme, useTheme } from '../lib/theme'
+import { InstallButton, OfflineBadge } from './ConnectionStatus'
 import { Modal } from './Modal'
+import { Toaster } from './Toaster'
 import { cx, Kbd } from './ui'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
@@ -138,6 +141,7 @@ function ThemeToggle() {
 
 function UserMenu() {
   const { user, loading, logout } = useSession()
+  const online = useOnline()
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   if (loading || !user) return null
@@ -181,9 +185,11 @@ function UserMenu() {
             close()
             logout()
           }}
-          className="block w-full px-3 py-1.5 text-left hover:bg-sunken"
+          aria-disabled={!online || undefined}
+          title={online ? undefined : 'Needs an internet connection'}
+          className={cx('block w-full px-3 py-1.5 text-left hover:bg-sunken', !online && 'text-faint')}
         >
-          Sign out
+          Sign out{!online && ' (offline)'}
         </button>
       </div>
     </>
@@ -192,6 +198,7 @@ function UserMenu() {
 
 function MobileMenu({ onClose }: { onClose: () => void }) {
   const { user, logout } = useSession()
+  const online = useOnline()
   const pathname = useLocation({ select: (l) => l.pathname })
   return (
     <Modal onClose={onClose} label="Menu" className="pb-sheet-top w-full border-b border-rule bg-paper px-4 pt-2 pb-3 text-ink shadow-lg md:hidden">
@@ -235,8 +242,13 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
                 </li>
               )}
               <li>
-                <button type="button" onClick={logout} className="block w-full py-3 text-left text-base text-graphite">
-                  Sign out
+                <button
+                  type="button"
+                  onClick={logout}
+                  aria-disabled={!online || undefined}
+                  className={cx('block w-full py-3 text-left text-base', online ? 'text-graphite' : 'text-faint')}
+                >
+                  Sign out{!online && ' (offline)'}
                 </button>
               </li>
             </>
@@ -252,7 +264,16 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const pathname = useLocation({ select: (l) => l.pathname })
+  const router = useRouter()
   useEffect(() => setMenuOpen(false), [pathname])
+
+  useEffect(() => {
+    startPwa()
+    // Opened offline on a page that wasn't cached: the service worker booted
+    // "/" instead; render the page that was asked for.
+    const path = takeOfflinePath()
+    if (path && path !== '/') router.history.replace(path)
+  }, [router])
   const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
   const bare = pathname === '/login'
 
@@ -309,6 +330,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            <OfflineBadge />
+            <InstallButton />
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -341,7 +364,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       </main>
       {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
       {helpOpen && <KeyboardHelp onClose={() => setHelpOpen(false)} />}
-      <XpToasts />
+      <Toaster />
       {paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette onClose={() => setPaletteOpen(false)} />

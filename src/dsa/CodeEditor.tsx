@@ -1,4 +1,4 @@
-import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react'
+import { Editor, type BeforeMount, type OnMount } from '../lib/monaco'
 import { useEffect, useRef } from 'react'
 import { useTheme } from '../lib/theme'
 import { HELPER_DECLARATIONS } from './harness'
@@ -6,7 +6,7 @@ import type { Lang } from './progress'
 
 let configured = false
 
-// Monaco is loaded from its CDN build; configure it once per page load.
+// Monaco is bundled (src/lib/monacoSetup.ts); configure it once per page load.
 const beforeMount: BeforeMount = (monaco) => {
   if (configured) return
   configured = true
@@ -102,7 +102,7 @@ export default function CodeEditor({ path, lang, value, onChange, onRun, onSubmi
       onChange={(v) => onChange(v ?? '')}
       loading={<div className="p-4 text-sm text-graphite">Loading editor…</div>}
       options={{
-        fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
+        fontFamily: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace",
         fontSize: 13.5,
         lineHeight: 21,
         minimap: { enabled: false },

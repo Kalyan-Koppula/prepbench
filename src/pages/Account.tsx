@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import Backup from '../components/Backup'
 import { FieldError, fieldClass, PasswordInput, useUserInvalid } from '../components/forms'
 import { Button } from '../components/ui'
+import { useOnline } from '../lib/network'
 import { useSession } from '../lib/session'
 import { changePassword } from '../server/fns'
 import { setDailyGoal } from '../server/gamification'
@@ -11,6 +12,7 @@ import { DEFAULT_DAILY_GOAL } from '../lib/xp'
 
 function DailyGoal() {
   const stats = useStats()
+  const online = useOnline()
   const [saving, setSaving] = useState(false)
   const goal = stats?.goal ?? DEFAULT_DAILY_GOAL
   const save = async (g: number) => {
@@ -33,9 +35,9 @@ function DailyGoal() {
             type="button"
             role="radio"
             aria-checked={goal === g}
-            disabled={saving || !stats}
+            disabled={saving || !stats || !online}
             onClick={() => save(g)}
-            className={`h-9 min-w-9 rounded-md border px-2 text-sm tabular-nums ${goal === g ? 'border-accent bg-accent-soft font-semibold' : 'border-rule bg-raised hover:border-rule-strong'}`}
+            className={`h-9 min-w-9 rounded-md border px-2 text-sm tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${goal === g ? 'border-accent bg-accent-soft font-semibold' : 'border-rule bg-raised hover:border-rule-strong'}`}
           >
             {g}
           </button>
@@ -48,6 +50,7 @@ function DailyGoal() {
 
 export default function Account() {
   const { user } = useSession()
+  const online = useOnline()
   const stats = useStats()
   const badges = useBadges(stats)
   const [current, setCurrent] = useState('')
@@ -84,6 +87,12 @@ export default function Account() {
         )}
       </header>
 
+      {!online && (
+        <p className="mb-8 rounded-md border border-dashed border-rule bg-sunken px-4 py-3 text-sm text-graphite" role="status">
+          You're offline. The daily goal and password can't be changed until you reconnect; level and badges show the last numbers fetched. Export and import still work.
+        </p>
+      )}
+
       <div className="mb-12 grid gap-12 md:grid-cols-2">
         <DailyGoal />
         <div>
@@ -103,6 +112,7 @@ export default function Account() {
 
       <div className="grid gap-12 md:grid-cols-2">
         <form ref={formRef} onSubmit={submit}>
+          <fieldset disabled={!online} className="disabled:opacity-60">
           <h2 className="font-semibold">Change password</h2>
           <input type="text" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
           <label className="mt-3 block text-sm">
@@ -128,6 +138,7 @@ export default function Account() {
           <Button type="submit" variant="primary" className="mt-4" disabled={busy}>
             Change password
           </Button>
+          </fieldset>
         </form>
 
         <div>

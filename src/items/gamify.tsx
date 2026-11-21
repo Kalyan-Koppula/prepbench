@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cx, ProgressBar } from '../components/ui'
 import { localDay, onXpAwarded, useStats, weekStartDay, type Stats } from '../lib/events'
 import { isLearned, useQuizProgress } from '../lib/quiz'
+import { toast } from '../lib/toast'
 import { addDays } from '../lib/xp'
 import { useMastery } from './mastery'
 import { allItems, collectionsById, getItem, type Section } from './registry'
@@ -335,29 +336,16 @@ export function MockTrend({ stats, kind }: { stats: Stats | null; kind: 'mock:ds
 
 // ---------- XP toasts ----------
 
-interface Toast {
-  id: number
-  text: string
-  strong?: boolean
-}
-
-export function XpToasts() {
-  const [toasts, setToasts] = useState<Toast[]>([])
+// Feeds XP, goal and level-up notices into the shared toast stack.
+export function useXpToasts() {
   const stats = useStats()
-  const seq = useRef(0)
   const prev = useRef<{ goalMet: boolean; level: number } | null>(null)
-
-  const push = (text: string, strong = false) => {
-    const id = ++seq.current
-    setToasts((t) => [...t.slice(-2), { id, text, strong }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), strong ? 4000 : 2500)
-  }
 
   useEffect(
     () =>
       onXpAwarded((awarded) => {
         const xp = awarded.reduce((s, a) => s + a.xp, 0)
-        if (xp > 0) push(`+${xp} XP`)
+        if (xp > 0) toast(`+${xp} XP`, { tone: 'xp' })
       }),
     [],
   )
@@ -367,21 +355,9 @@ export function XpToasts() {
     const now = { goalMet: stats.today.goalMet, level: stats.level.level }
     const p = prev.current
     if (p) {
-      if (!p.goalMet && now.goalMet) push(`Daily goal met · ${stats.streak.current}-day streak`, true)
-      if (now.level > p.level) push(`Level ${now.level}`, true)
+      if (!p.goalMet && now.goalMet) toast(`Daily goal met · ${stats.streak.current}-day streak`, { tone: 'xp-strong' })
+      if (now.level > p.level) toast(`Level ${now.level}`, { tone: 'xp-strong' })
     }
     prev.current = now
   }, [stats])
-
-  // The live region stays mounted even when empty: screen readers only announce
-  // changes inside a region that already existed.
-  return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={cx('animate-[pb-toast_.25s_ease-out] rounded-md px-3 py-1.5 text-sm font-semibold shadow-lg', t.strong ? 'bg-mark text-mark-ink' : 'bg-ink text-paper')}>
-          {t.text}
-        </div>
-      ))}
-    </div>
-  )
 }

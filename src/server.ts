@@ -4,8 +4,10 @@
 import handler from '@tanstack/react-start/server-entry'
 import { parseCookie, SESSION_COOKIE, userForToken } from './server/auth'
 
-const PUBLIC_PREFIXES = ['/assets/', '/.well-known/']
-const PUBLIC_FILES = new Set(['/favicon.svg', '/icons.svg', '/robots.txt'])
+const PUBLIC_PREFIXES = ['/assets/', '/.well-known/', '/icons/']
+// sw.js and the web manifest must load without a session: the browser fetches
+// them on its own (install, update checks) and a redirect would break both.
+const PUBLIC_FILES = new Set(['/favicon.svg', '/icons.svg', '/robots.txt', '/sw.js', '/manifest.webmanifest'])
 const PUBLIC_PAGES = new Set(['/login'])
 
 function isNavigation(request: Request) {

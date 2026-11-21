@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+/* Self-hosted so the app renders the same with no network (the PWA precaches them). */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
 
 /* Dark mode follows the colour scheme: the system preference, unless the user
    pinned one, which a pre-paint script writes to <meta name="color-scheme">.
@@ -49,8 +52,8 @@
 
 
 @theme inline {
-  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --color-paper: var(--paper);
   --color-raised: var(--raised);
@@ -412,14 +415,16 @@ kbd {
 
 /* The account popover sits under its trigger via CSS anchor positioning
    (the popoverTarget invoker is its implicit anchor). */
-.pb-user-menu:popover-open {
+.pb-user-menu:popover-open,
+.pb-offline-panel:popover-open {
   position-area: block-end span-inline-start;
   position-try-fallbacks: flip-block;
   inset: auto;
   margin: 0.25rem 0 0;
 }
 @supports not (position-area: block-end) {
-  .pb-user-menu:popover-open {
+  .pb-user-menu:popover-open,
+  .pb-offline-panel:popover-open {
     inset: 3rem 1rem auto auto;
     margin: 0;
   }

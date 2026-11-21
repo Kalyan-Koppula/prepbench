@@ -8,6 +8,7 @@ Personal interview-prep workbench for DSA and frontend rounds. A TanStack Start 
 - **Frontend**: machine-coding questions (React through Sandpack, plain JS through an iframe) and the primitives refresher.
 - **Read**: cheat-sheet articles covering JS, the browser, CSS, React 19, performance and accessibility, plus frontend system design. An "AI for engineers" section covers LLM foundations, tool calling, MCP and UTCP, agents, RAG, production concerns and the AI questions now asked in interviews.
 - **Java**: a four-week track (language, OOP, collections, concurrency, tooling, Spring core, Spring Boot REST, JPA and security) with 44 articles, flashcard decks with spaced review, and 34 JUnit-graded exercises plus a Spring Boot capstone in `java/`.
+- **Offline and desktop app**: installs as a PWA from Chrome or Edge and works without a network: problems, articles, decks and the JS/TS runners. React sandboxes, sync and account changes wait for a connection. See [docs/offline-pwa-plan.md](docs/offline-pwa-plan.md).
 - **Accounts**: email and password sign-in. Admins create users at `/admin`; everyone changes their own password at `/account`. Progress syncs to D1 as you work and is cached in the browser.
 
 ## Develop
@@ -42,4 +43,5 @@ The D1 database id lives in `wrangler.jsonc`. `wrangler d1 create prepbench` cre
 - `src/server.ts`: the Worker entry. It runs before static assets (`run_worker_first`), redirects anyone without a session to `/login`, then serves the prerendered page or hands off to TanStack Start. The build-time prerenderer gets through with a one-off token that only the local build Worker has.
 - `src/server/fns.ts`: server functions for sign-in, progress sync and user management. Every data function runs behind the `authed` or `adminOnly` middleware. Passwords are PBKDF2-SHA256; sessions are random tokens stored hashed with a 30-day HttpOnly cookie.
 - `src/lib/sync.ts`: the browser stores (`localStorage`) register with the sync layer; each write queues a row that is pushed to D1 in batches, and sign-in pulls the server copy. Signing out clears the local cache.
+- `scripts/pwa/`: the service worker template and `build-sw.ts`, which writes `dist/client/sw.js` with the precache list after `vite build`. `src/lib/network.ts`, `src/lib/pwa.ts` and `src/lib/offline.ts` hold the client side.
 - `src/dsa/harness.ts` and `src/dsa/runner.worker.ts`: the shared DSA runtime and the per-run Web Worker with a 4-second limit per case.

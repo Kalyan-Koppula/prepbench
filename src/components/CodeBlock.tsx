@@ -1,4 +1,4 @@
-import Editor, { type OnMount } from '@monaco-editor/react'
+import { Editor, type OnMount } from '../lib/monaco'
 import { useRef, useState } from 'react'
 import type { editor as MonacoEditorNS } from 'monaco-editor'
 

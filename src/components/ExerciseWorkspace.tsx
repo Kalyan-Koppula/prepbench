@@ -1,4 +1,4 @@
-import Editor from '@monaco-editor/react'
+import { Editor } from '../lib/monaco'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   SandpackLayout,
@@ -9,6 +9,8 @@ import {
 } from '@codesandbox/sandpack-react'
 import { applyTestRun, REVEAL_SOLUTION_AFTER, type ProgressStatus, type ProgressStore } from '../lib/progress'
 import { allPassed, runFunctionTests, runVanillaTests, type TestResult } from '../lib/testRunner'
+import { useOnline } from '../lib/network'
+import { requireOnline } from '../lib/offline'
 import CodeBlock from './CodeBlock'
 
 // Anything the workspace can host: a question, a primitive, later a kata.
@@ -106,13 +108,14 @@ function TestResultsPanel({ results }: { results: TestResult[] | null }) {
   )
 }
 
-function RunTestsButton({ onClick, disabled, label = 'Run tests' }: { onClick: () => void; disabled?: boolean; label?: string }) {
+function RunTestsButton({ onClick, disabled, dim, label = 'Run tests' }: { onClick: () => void; disabled?: boolean; dim?: boolean; label?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="rounded-md bg-neutral-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+      aria-disabled={dim || undefined}
+      className={`rounded-md bg-neutral-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 ${dim ? 'opacity-50' : ''}`}
     >
       {label}
     </button>
@@ -147,10 +150,39 @@ function flattenSpecs(specs: Record<string, SandpackDescribe>): TestResult[] {
   return out
 }
 
+type ReactTestRunnerProps = { onResults: (results: TestResult[]) => void; codeVersion?: unknown; label?: string }
+
+// Sandpack bundles in CodeSandbox's cloud, so offline the runner never mounts
+// (it would hang on "Loading tests…"); the button explains instead.
+export function ReactTestRunner(props: ReactTestRunnerProps) {
+  const online = useOnline()
+  if (online) return <SandpackTestRunner {...props} />
+  return <RunTestsButton dim onClick={() => requireOnline('Running React tests')} label={`${props.label ?? 'Run tests'} · offline`} />
+}
+
+// Shown in place of the Sandpack preview while offline.
+export function SandboxOffline({ onUseVanilla }: { onUseVanilla?: () => void }) {
+  return (
+    <div className="grid h-full place-items-center rounded-md border border-dashed border-rule bg-sunken p-6 text-center text-sm">
+      <div className="max-w-xs">
+        <p className="font-semibold text-ink">React preview needs a connection</p>
+        <p className="mt-1 text-graphite">
+          The React sandbox is bundled by CodeSandbox online. You can keep writing code; it is saved and runs once you are back online.
+        </p>
+        {onUseVanilla && (
+          <button type="button" onClick={onUseVanilla} className="mt-3 rounded-md border border-rule-strong px-3 py-1 text-xs font-semibold hover:bg-raised">
+            Switch to Vanilla JS (works offline)
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // Runs /App.test.js through Sandpack's client-side jest (Section 11.2).
 // SandpackTests owns the jest client; watch mode is off so tests only run on
 // an explicit click, which is what stuck-detection counts.
-export function ReactTestRunner({ onResults, codeVersion, label = 'Run tests' }: { onResults: (results: TestResult[]) => void; codeVersion?: unknown; label?: string }) {
+function SandpackTestRunner({ onResults, codeVersion, label = 'Run tests' }: ReactTestRunnerProps) {
   const { sandpack, listen } = useSandpack()
   const [ready, setReady] = useState(false)
   const [running, setRunning] = useState(false)
@@ -253,13 +285,16 @@ function ReactWorkspace({
   paneView,
   tests,
   onTestResults,
+  onUseVanilla,
 }: {
   code: string
   onChange: (value: string) => void
   paneView: PaneView
   tests?: string
   onTestResults: (results: TestResult[], code: string) => void
+  onUseVanilla?: () => void
 }) {
+  const online = useOnline()
   const showCode = paneView !== 'preview'
   const showPreview = paneView !== 'code'
   const paneHeight = paneView === 'split' ? 'h-80' : 'h-125'
@@ -290,11 +325,16 @@ function ReactWorkspace({
             <ReactSyncEditor code={code} onChange={onChange} />
           </div>
         )}
-        {showPreview && (
-          <SandpackLayout className={`order-1 ${paneHeight} md:order-2 md:h-full`}>
-            <SandpackPreview showOpenInCodeSandbox={false} showRefreshButton />
-          </SandpackLayout>
-        )}
+        {showPreview &&
+          (online ? (
+            <SandpackLayout className={`order-1 ${paneHeight} md:order-2 md:h-full`}>
+              <SandpackPreview showOpenInCodeSandbox={false} showRefreshButton />
+            </SandpackLayout>
+          ) : (
+            <div className={`order-1 ${paneHeight} md:order-2 md:h-full`}>
+              <SandboxOffline onUseVanilla={onUseVanilla} />
+            </div>
+          ))}
       </div>
       {tests && (
         <div className="mt-3 flex justify-end">
@@ -607,6 +647,14 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
           paneView={paneView}
           tests={exercise.testsReact}
           onTestResults={handleTestResults}
+          onUseVanilla={
+            modes.includes('vanilla')
+              ? () => {
+                  setMode('vanilla')
+                  setTestResults(null)
+                }
+              : undefined
+          }
         />
       )}
       {!solutionRevealed && mode === 'vanilla' && !isFunctionExercise && (

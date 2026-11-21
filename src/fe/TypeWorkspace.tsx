@@ -1,4 +1,4 @@
-import { loader } from '@monaco-editor/react'
+import { ensureMonaco } from '../lib/monaco'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, cx, Kbd, Spinner } from '../components/ui'
 import type { TypeChallengeData } from '../lib/contentTypes'
@@ -23,8 +23,8 @@ const flatten = (m: Chain): string => (typeof m === 'string' ? m : [m.messageTex
 
 // Type-checks user code + tests with the TypeScript service Monaco already runs.
 async function typeCheckInEditor(slug: string, user: string, tests: string): Promise<CheckResult> {
-  const monaco = await loader.init()
-  const tsApi = (monaco as unknown as { typescript?: typeof monaco.languages.typescript }).typescript ?? monaco.languages.typescript
+  const monaco = await ensureMonaco()
+  const tsApi = monaco.typescript
   const header = TYPE_TEST_HELPERS + '\n'
   const source = header + user + '\n\n' + tests + '\nexport {};\n'
   const testsStart = header.length + user.length + 2

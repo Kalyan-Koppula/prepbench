@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react
 import { ReactTestRunner, REACT_TEST_SETUP } from '../components/ExerciseWorkspace'
 import { Button, cx, Spinner } from '../components/ui'
 import type { HookQuestionData } from '../lib/contentTypes'
+import { useOnline } from '../lib/network'
 import { useTheme } from '../lib/theme'
 import type { TestResult } from '../lib/testRunner'
 import { Hints, ItemHeader, Locked, TabbedPane, usePanelClose, WorkspaceLayout } from './FeLayout'
@@ -120,6 +121,7 @@ function Results({ results, running }: { results: TestResult[] | null; running: 
 
 export default function HookWorkspace({ q, banner }: { q: HookQuestionData; banner?: ReactNode }) {
   const theme = useTheme()
+  const online = useOnline()
   // This component only renders on the client (see the route), so saved code
   // can be read synchronously. Swapping it in after mount would make Sandpack
   // bundle the starter first and test that.
@@ -176,6 +178,11 @@ export default function HookWorkspace({ q, banner }: { q: HookQuestionData; bann
         }
         results={
           <div className="h-full overflow-y-auto bg-paper p-4">
+            {!online && (
+              <p className="mb-3 rounded-md border border-dashed border-rule bg-sunken px-3 py-2 text-[13px] text-graphite">
+                Hook tests run in CodeSandbox's bundler and need a connection. Keep writing; your code is saved and you can submit once you're back online.
+              </p>
+            )}
             <Results results={results} running={false} />
             {results && results.length > 0 && results.every((r) => r.pass) && <SolvedPanel className="mt-4" itemKey={`hook:${q.slug}`} />}
           </div>

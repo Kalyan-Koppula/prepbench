@@ -3,12 +3,14 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Wordmark } from '../components/Shell'
 import { FieldError, fieldClass, PasswordInput, useUserInvalid } from '../components/forms'
 import { Button } from '../components/ui'
+import { useOnline } from '../lib/network'
 import { useSession } from '../lib/session'
 import { login } from '../server/fns'
 
 export default function Login() {
   const { next } = useSearch({ from: '/login' })
   const { setUser } = useSession()
+  const online = useOnline()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -75,12 +77,17 @@ export default function Login() {
           </span>
           <FieldError id="password-error">Enter your password.</FieldError>
         </label>
+        {!online && (
+          <p className="mt-3 text-sm text-graphite" role="status">
+            You're offline. Signing in needs a connection; if you've used PrepBench on this device before, open it from the app and it works offline.
+          </p>
+        )}
         {error && (
           <p className="mt-3 text-sm text-fail" role="alert">
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" className="mt-5 w-full" disabled={busy}>
+        <Button type="submit" variant="primary" className="mt-5 w-full" disabled={busy || !online}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
         <p className="mt-4 text-xs text-faint">Accounts are created by an admin. Ask them if you need one or forgot your password.</p>

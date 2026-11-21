@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && bun scripts/pwa/build-sw.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "oxlint",
@@ -13,11 +13,13 @@
     "db:migrate": "wrangler d1 migrations apply prepbench --local",
     "db:migrate:remote": "wrangler d1 migrations apply prepbench --remote",
     "cf-typegen": "wrangler types",
-    "deploy": "bun run content:check && bun run content:check-hooks && vite build && tsc -b && wrangler deploy",
+    "deploy": "bun run content:check && bun run content:check-hooks && bun run build && tsc -b && wrangler deploy",
     "content:check-hooks": "bun scripts/content/check-hooks.ts"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@monaco-editor/react": "^4.7.0",
     "@shikijs/rehype": "^4.6.0",
     "@tanstack/react-router": "^1.170.46",
