@@ -1,7 +1,8 @@
 import { emitActivity } from '../items/activity'
+import { celebrate } from '../lib/celebrate'
 import { ItemNavBar } from '../items/ItemNav'
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, cx, Kbd, Spinner } from '../components/ui'
 import { loadQuizDeck, manifest } from '../lib/content'
 import type { QuizCard, QuizDeckData } from '../lib/contentTypes'
@@ -48,7 +49,10 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
   }, [])
   useEffect(() => report, [report])
   useEffect(() => {
-    if (started && !current) report()
+    if (started && !current) {
+      report()
+      celebrate({ big: true })
+    }
   }, [started, current, report])
   const rate = (rating: CardRating) => {
     if (!current) return
@@ -146,10 +150,10 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
           Stop
         </Link>
       </div>
-      <div className="mt-4 rounded-lg border border-rule bg-raised p-6 shadow-sm">
+      <div key={current.id} className={cx('pb-card mt-4 rounded-lg border border-rule bg-raised p-6 shadow-sm', revealed && 'pb-turn')}>
         <p className="text-xl font-semibold leading-snug [&_code]:rounded [&_code]:bg-sunken [&_code]:px-1 [&_code]:text-[0.85em] [&_code]:font-normal" dangerouslySetInnerHTML={{ __html: current.questionHtml }} />
         {revealed ? (
-          <div className="prose mt-5 border-t border-rule pt-5 text-[15px]" dangerouslySetInnerHTML={{ __html: current.answerHtml }} />
+          <div className="pb-enter prose mt-5 border-t border-rule pt-5 text-[15px]" dangerouslySetInnerHTML={{ __html: current.answerHtml }} />
         ) : (
           <Button variant="primary" className="mt-6" onClick={() => setRevealed(true)}>
             Show answer <Kbd>space</Kbd>
@@ -165,7 +169,7 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
               ['good', 'Good', 'border-accent bg-accent-soft hover:brightness-95'],
             ] as const
           ).map(([r, label, cls], i) => (
-            <button key={r} type="button" onClick={() => rate(r)} className={cx('rounded-md border px-3 py-2.5 text-left', cls)}>
+            <button key={r} type="button" onClick={() => rate(r)} style={{ '--i': i + 1 } as CSSProperties} className={cx('pb-enter pb-press rounded-md border px-3 py-2.5 text-left', cls)}>
               <span className="flex items-center justify-between font-medium">
                 {label} <Kbd>{i + 1}</Kbd>
               </span>

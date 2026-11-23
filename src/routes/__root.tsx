@@ -1,6 +1,7 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import Shell from '../components/Shell'
 import appCss from '../index.css?url'
+import { APPEARANCE_SCRIPT } from '../lib/appearance'
 import { SessionProvider } from '../lib/session'
 
 // Runs before first paint, right after the color-scheme <meta>, so a pinned
@@ -30,10 +31,11 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   return (
-    <html lang="en">
+    // The appearance script sets data-* on <html> before hydration.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" suppressHydrationWarning />
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + APPEARANCE_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

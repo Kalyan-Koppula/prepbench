@@ -10,9 +10,8 @@ import { Button, cx, Spinner } from '../components/ui'
 import { MarkdownEditor } from '../editor/MarkdownEditor'
 import { NEW_KINDS, scaffold, type NewKind } from '../editor/templates'
 import { joinFrontMatter, splitFrontMatter, validateFile, type Issue } from '../editor/validate'
-import { Editor } from '../lib/monaco'
+import { Editor, useMonacoTheme } from '../lib/monaco'
 import { useOnline } from '../lib/network'
-import { useTheme } from '../lib/theme'
 import { toast } from '../lib/toast'
 import { listContent, publishContent, publishStatus, readContent, type ContentTree, type PublishState } from '../server/content'
 
@@ -111,7 +110,8 @@ const isDirty = (d: Doc) => d.current !== d.original
 
 // ---------- Markdown file: front matter + WYSIWYG body ----------
 
-function MarkdownFile({ doc, onChange, theme }: { doc: Doc; onChange: (v: string) => void; theme: string }) {
+function MarkdownFile({ doc, onChange }: { doc: Doc; onChange: (v: string) => void }) {
+  const monacoTheme = useMonacoTheme()
   const text = doc.current ?? ''
   const { yaml, body, hasFront } = useMemo(() => splitFrontMatter(text), [text])
   const latest = useRef({ yaml, body, hasFront })
@@ -128,7 +128,7 @@ function MarkdownFile({ doc, onChange, theme }: { doc: Doc; onChange: (v: string
               height="100%"
               language="yaml"
               value={yaml}
-              theme={theme === 'dark' ? 'vs-dark' : 'vs'}
+              theme={monacoTheme}
               onChange={(v) => onChange(joinFrontMatter(v ?? '', latest.current.body, true))}
               options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, tabSize: 2, lineNumbers: 'off', folding: false }}
             />
@@ -308,7 +308,7 @@ function PublishList({ publishes }: { publishes: Publish[] }) {
 
 export default function ContentEditor({ item }: { item?: string }) {
   const navigate = useNavigate()
-  const theme = useTheme()
+  const monacoTheme = useMonacoTheme()
   const online = useOnline()
   const [tree, setTree] = useState<ContentTree | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -580,7 +580,7 @@ export default function ContentEditor({ item }: { item?: string }) {
             <div className="min-h-0 flex-1 overflow-y-auto bg-paper">
               {loadingItem && !doc && <Spinner label="Opening" />}
               {doc && doc.current === null && <p className="p-6 text-sm text-graphite">Marked for deletion. Discard to keep it.</p>}
-              {doc && doc.current !== null && doc.path.endsWith('.md') && <MarkdownFile key={doc.path} doc={doc} theme={theme} onChange={(v) => edit(doc.path, v)} />}
+              {doc && doc.current !== null && doc.path.endsWith('.md') && <MarkdownFile key={doc.path} doc={doc} onChange={(v) => edit(doc.path, v)} />}
               {doc && doc.current !== null && !doc.path.endsWith('.md') && (
                 <div className="h-full min-h-[70vh]">
                   <Editor
@@ -589,7 +589,7 @@ export default function ContentEditor({ item }: { item?: string }) {
                     height="100%"
                     language={monacoLanguage(doc.path)}
                     value={doc.current}
-                    theme={theme === 'dark' ? 'vs-dark' : 'vs'}
+                    theme={monacoTheme}
                     onChange={(v) => edit(doc.path, v ?? '')}
                     options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, tabSize: 2, automaticLayout: true }}
                   />

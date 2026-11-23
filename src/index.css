@@ -2,6 +2,8 @@
 /* Self-hosted so the app renders the same with no network (the PWA precaches them). */
 @import '@fontsource-variable/schibsted-grotesk/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
 
 /* Dark mode follows the colour scheme: the system preference, unless the user
    pinned one, which a pre-paint script writes to <meta name="color-scheme">.
@@ -17,29 +19,60 @@
   }
 }
 
-/* ---------- Tokens ----------
-   "Squared notebook": cool paper, fountain-pen ink, one highlighter.
-   Ink blue marks progress; highlighter yellow marks what's due. */
+/* ---------- Theme engine ----------
+   The study notebook: paper, ink (accent) and a highlighter (mark). Every
+   colour is derived from a few inputs that the appearance settings set as
+   data-* attributes on <html> (src/lib/appearance.ts, applied before first
+   paint). Defaults below are the "Notebook" preset. Colours are OKLCH;
+   tints mix in oklab (oklch mixing tints low-chroma greys pink in Chromium).
+   .pb-theme re-derives the tokens on any element, for previews. */
+:root,
+.pb-theme {
+  --accent-h: 268;
+  --accent-c: 0.19;
+  --accent-l: 0.5;
+  --accent-dl: 0.77;
+  --accent-on: oklch(0.99 0 0);
+  --accent-on-dark: oklch(0.18 0.03 var(--accent-h));
+  --mark-h: 98;
+  --mark-c: 0.17;
+  --paper-h: 262;
+  --paper-c: 0.012;
+  --radius-scale: 1;
+
+  --paper: light-dark(oklch(0.984 var(--paper-c) var(--paper-h)), oklch(0.17 calc(var(--paper-c) * 1.7) var(--paper-h)));
+  --raised: light-dark(oklch(0.998 calc(var(--paper-c) * 0.3) var(--paper-h)), oklch(0.21 calc(var(--paper-c) * 1.7) var(--paper-h)));
+  --sunken: light-dark(oklch(0.952 calc(var(--paper-c) * 1.4) var(--paper-h)), oklch(0.135 calc(var(--paper-c) * 1.7) var(--paper-h)));
+  --ink: light-dark(oklch(0.23 calc(var(--paper-c) * 2.4) var(--paper-h)), oklch(0.94 calc(var(--paper-c) * 0.8) var(--paper-h)));
+  --graphite: light-dark(oklch(0.47 calc(var(--paper-c) * 2.4) var(--paper-h)), oklch(0.75 calc(var(--paper-c) * 1.6) var(--paper-h)));
+  --faint: light-dark(oklch(0.62 calc(var(--paper-c) * 2) var(--paper-h)), oklch(0.58 calc(var(--paper-c) * 1.6) var(--paper-h)));
+  --rule: light-dark(oklch(0.905 calc(var(--paper-c) * 1.6) var(--paper-h)), oklch(0.29 calc(var(--paper-c) * 2) var(--paper-h)));
+  --rule-strong: light-dark(oklch(0.84 calc(var(--paper-c) * 1.8) var(--paper-h)), oklch(0.37 calc(var(--paper-c) * 2) var(--paper-h)));
+
+  --accent: light-dark(oklch(var(--accent-l) var(--accent-c) var(--accent-h)), oklch(var(--accent-dl) calc(var(--accent-c) * 0.78) var(--accent-h)));
+  --accent-soft: light-dark(color-mix(in oklab, oklch(var(--accent-l) var(--accent-c) var(--accent-h)) 13%, oklch(0.998 0 0)), color-mix(in oklab, oklch(var(--accent-dl) var(--accent-c) var(--accent-h)) 22%, oklch(0.2 0.01 var(--paper-h))));
+  --accent-ink: light-dark(var(--accent-on), var(--accent-on-dark));
+  --mark: light-dark(oklch(0.91 var(--mark-c) var(--mark-h)), oklch(0.85 calc(var(--mark-c) * 0.92) var(--mark-h)));
+  --mark-ink: oklch(0.3 calc(var(--mark-c) * 0.45) var(--mark-h));
+  /* Behind text: strong on light paper, dimmed on dark so light text stays readable. */
+  --mark-soft: light-dark(color-mix(in oklab, var(--mark) 55%, transparent), color-mix(in oklab, var(--mark) 28%, transparent));
+
+  --easy: light-dark(oklch(0.5 0.12 162), oklch(0.77 0.13 162));
+  --medium: light-dark(oklch(0.55 0.13 65), oklch(0.79 0.13 72));
+  --hard: light-dark(oklch(0.5 0.18 15), oklch(0.74 0.15 12));
+  --pass: var(--easy);
+  --fail: var(--hard);
+  --grid-line: color-mix(in oklab, var(--accent) 8%, transparent);
+
+  --shadow-pop: 0 1px 2px color-mix(in oklab, var(--ink) 8%, transparent), 0 8px 24px -8px color-mix(in oklab, var(--ink) 18%, transparent);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+
+  --font-body: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-body);
+}
+
 :root {
-  --paper: light-dark(#f7f8fa, #0f1420);
-  --raised: light-dark(#ffffff, #161c2a);
-  --sunken: light-dark(#eef0f4, #0b0f19);
-  --ink: light-dark(#18202f, #e6e9f0);
-  --graphite: light-dark(#586173, #a2abbd);
-  --faint: light-dark(#8a93a5, #6f7a90);
-  --rule: light-dark(#dde1e8, #262f44);
-  --rule-strong: light-dark(#c5cbd6, #36415a);
-  --accent: light-dark(#2a44c9, #8fa2ff);
-  --accent-soft: light-dark(#dfe4fb, #1f2a52);
-  --accent-ink: light-dark(#ffffff, #0f1420);
-  --mark: light-dark(#ffe45c, #e9d44c);
-  --mark-ink: light-dark(#3a3000, #2a2300);
-  --easy: light-dark(#13795b, #4cc59a);
-  --medium: light-dark(#9a5a00, #e0a245);
-  --hard: light-dark(#b42343, #f27390);
-  --pass: light-dark(#13795b, #4cc59a);
-  --fail: light-dark(#b42343, #f27390);
-  --grid-line: light-dark(rgb(42 68 201 / 0.06), rgb(143 162 255 / 0.05));
   color-scheme: light dark;
 
   &:has(> head > meta[name='color-scheme'][content='light']) {
@@ -50,9 +83,50 @@
   }
 }
 
+/* Accent (ink). Light accents carry dark text on filled buttons. */
+:is(:root, .pb-theme)[data-accent='indigo'] { --accent-h: 268; --accent-c: 0.19; --accent-l: 0.5; --accent-dl: 0.77; }
+:is(:root, .pb-theme)[data-accent='blue'] { --accent-h: 250; --accent-c: 0.17; --accent-l: 0.52; --accent-dl: 0.76; }
+:is(:root, .pb-theme)[data-accent='sky'] { --accent-h: 228; --accent-c: 0.13; --accent-l: 0.55; --accent-dl: 0.79; }
+:is(:root, .pb-theme)[data-accent='teal'] { --accent-h: 188; --accent-c: 0.11; --accent-l: 0.52; --accent-dl: 0.78; }
+:is(:root, .pb-theme)[data-accent='green'] { --accent-h: 152; --accent-c: 0.14; --accent-l: 0.5; --accent-dl: 0.78; }
+:is(:root, .pb-theme)[data-accent='lime'] { --accent-h: 128; --accent-c: 0.19; --accent-l: 0.7; --accent-dl: 0.84; --accent-on: oklch(0.22 0.05 128); }
+:is(:root, .pb-theme)[data-accent='amber'] { --accent-h: 72; --accent-c: 0.16; --accent-l: 0.72; --accent-dl: 0.82; --accent-on: oklch(0.24 0.05 72); }
+:is(:root, .pb-theme)[data-accent='orange'] { --accent-h: 45; --accent-c: 0.18; --accent-l: 0.6; --accent-dl: 0.76; }
+:is(:root, .pb-theme)[data-accent='red'] { --accent-h: 24; --accent-c: 0.2; --accent-l: 0.55; --accent-dl: 0.72; }
+:is(:root, .pb-theme)[data-accent='pink'] { --accent-h: 352; --accent-c: 0.18; --accent-l: 0.57; --accent-dl: 0.77; }
+:is(:root, .pb-theme)[data-accent='violet'] { --accent-h: 298; --accent-c: 0.2; --accent-l: 0.52; --accent-dl: 0.76; }
+:is(:root, .pb-theme)[data-accent='graphite'] { --accent-h: 262; --accent-c: 0.03; --accent-l: 0.3; --accent-dl: 0.88; }
+
+/* Highlighter (due, current place, the sweep on a solve). */
+:is(:root, .pb-theme)[data-mark='yellow'] { --mark-h: 98; --mark-c: 0.17; }
+:is(:root, .pb-theme)[data-mark='pink'] { --mark-h: 355; --mark-c: 0.12; }
+:is(:root, .pb-theme)[data-mark='green'] { --mark-h: 142; --mark-c: 0.15; }
+:is(:root, .pb-theme)[data-mark='cyan'] { --mark-h: 205; --mark-c: 0.1; }
+:is(:root, .pb-theme)[data-mark='orange'] { --mark-h: 62; --mark-c: 0.14; }
+
+/* Paper tint. */
+:is(:root, .pb-theme)[data-paper='cool'] { --paper-h: 262; --paper-c: 0.012; }
+:is(:root, .pb-theme)[data-paper='neutral'] { --paper-h: 262; --paper-c: 0.002; }
+:is(:root, .pb-theme)[data-paper='warm'] { --paper-h: 75; --paper-c: 0.013; }
+:is(:root, .pb-theme)[data-paper='sage'] { --paper-h: 150; --paper-c: 0.012; }
+:is(:root, .pb-theme)[data-paper='blush'] { --paper-h: 15; --paper-c: 0.01; }
+
+/* Corner radius: every rounded-* utility scales with it. */
+:is(:root, .pb-theme)[data-radius='0'] { --radius-scale: 0; }
+:is(:root, .pb-theme)[data-radius='1'] { --radius-scale: 0.5; }
+:is(:root, .pb-theme)[data-radius='2'] { --radius-scale: 1; }
+:is(:root, .pb-theme)[data-radius='3'] { --radius-scale: 1.6; }
+:is(:root, .pb-theme)[data-radius='4'] { --radius-scale: 2.4; }
+
+/* Typeface: body and headings. */
+:is(:root, .pb-theme)[data-font='grotesk'] { --font-body: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif; --font-heading: var(--font-body); }
+:is(:root, .pb-theme)[data-font='expressive'] { --font-body: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif; --font-heading: 'Bricolage Grotesque Variable', var(--font-body); }
+:is(:root, .pb-theme)[data-font='legible'] { --font-body: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif; --font-heading: var(--font-body); }
+:is(:root, .pb-theme)[data-font='system'] { --font-body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; --font-heading: var(--font-body); }
 
 @theme inline {
-  --font-sans: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-heading);
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --color-paper: var(--paper);
@@ -68,33 +142,291 @@
   --color-accent-ink: var(--accent-ink);
   --color-mark: var(--mark);
   --color-mark-ink: var(--mark-ink);
+  --color-mark-soft: var(--mark-soft);
   --color-easy: var(--easy);
   --color-medium: var(--medium);
   --color-hard: var(--hard);
   --color-pass: var(--pass);
   --color-fail: var(--fail);
+
+  --radius-xs: calc(0.125rem * var(--radius-scale));
+  --radius-sm: calc(0.25rem * var(--radius-scale));
+  --radius-md: calc(0.375rem * var(--radius-scale));
+  --radius-lg: calc(0.5rem * var(--radius-scale));
+  --radius-xl: calc(0.75rem * var(--radius-scale));
+  --radius-2xl: calc(1rem * var(--radius-scale));
+  --radius-3xl: calc(1.5rem * var(--radius-scale));
 }
 
-/* Older pages use Tailwind's neutral scale; retint it to the ink-blue greys
-   so they sit inside the new palette without a rewrite. */
-@theme {
-  --color-neutral-50: #f7f8fa;
-  --color-neutral-100: #eef0f4;
-  --color-neutral-200: #dde1e8;
-  --color-neutral-300: #c5cbd6;
-  --color-neutral-400: #8a93a5;
-  --color-neutral-500: #677085;
-  --color-neutral-600: #4b5366;
-  --color-neutral-700: #363d4e;
-  --color-neutral-800: #222a3b;
-  --color-neutral-900: #18202f;
-  --color-neutral-950: #0f1420;
+/* Older pages use Tailwind's neutral scale; route it through the paper
+   tokens so they follow the theme too. */
+@theme inline {
+  --color-neutral-50: var(--paper);
+  --color-neutral-100: var(--sunken);
+  --color-neutral-200: var(--rule);
+  --color-neutral-300: var(--rule-strong);
+  --color-neutral-400: var(--faint);
+  --color-neutral-500: var(--graphite);
+  --color-neutral-600: var(--graphite);
+  --color-neutral-700: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --color-neutral-800: color-mix(in oklab, var(--ink) 85%, var(--paper));
+  --color-neutral-900: var(--ink);
+  --color-neutral-950: var(--ink);
+}
+
+/* ---------- Motion ----------
+   Motion answers what the learner does: pressing, opening, switching,
+   solving. It only runs when the OS allows it and the appearance setting is
+   Lively (data-motion="calm" turns it off); colour changes always run. */
+@custom-variant lively {
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion='calm']) *) {
+      @slot;
+    }
+  }
+}
+
+/* Page changes: the header stays put, the page underneath cross-fades and
+   settles up a few pixels. */
+header[data-pb-header] {
+  view-transition-name: pb-header;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.16s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm'])::view-transition-old(root) {
+    animation: pb-vt-out 0.12s ease-in both;
+  }
+  :root:not([data-motion='calm'])::view-transition-new(root) {
+    animation: pb-vt-in 0.28s var(--ease-out) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+@keyframes pb-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pb-vt-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The main nav marks where you are with a highlighter stroke that slides
+   between sections (anchor positioning; a static stroke where unsupported). */
+.pb-navbar {
+  position: relative;
+  isolation: isolate;
+  anchor-scope: --pb-nav;
+}
+.pb-navbar a[aria-current='page'] {
+  anchor-name: --pb-nav;
+}
+.pb-navbar::after {
+  content: '';
+  position: absolute;
+  position-anchor: --pb-nav;
+  inset-inline-start: calc(anchor(self-start) + 0.35rem);
+  inset-inline-end: calc(anchor(self-end) + 0.35rem);
+  inset-block-start: calc(anchor(self-end) - 0.95em);
+  height: 0;
+  border-block-end: 0.5em solid light-dark(var(--mark), color-mix(in oklab, var(--mark) 45%, transparent));
+  border-radius: 0.15em;
+  rotate: -1.2deg;
+  z-index: -1;
+  pointer-events: none;
+}
+.pb-navbar:not(:has(a[aria-current='page']))::after {
+  content: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-navbar::after {
+    transition: inset 0.35s var(--ease-spring);
+  }
+}
+@supports not (anchor-name: --a) {
+  .pb-navbar::after {
+    content: none;
+  }
+  .pb-navbar a[aria-current='page'] {
+    background-image: linear-gradient(transparent 55%, var(--mark) 55% 85%, transparent 85%);
+  }
+}
+
+/* Pane tabs: an ink underline that slides to the selected tab. */
+.pb-tabs {
+  position: relative;
+  anchor-scope: --pb-tab;
+}
+.pb-tabs [role='tab'][aria-selected='true'] {
+  anchor-name: --pb-tab;
+}
+.pb-tabs::after {
+  content: '';
+  position: absolute;
+  position-anchor: --pb-tab;
+  inset-inline-start: calc(anchor(self-start) + 0.25rem);
+  inset-inline-end: calc(anchor(self-end) + 0.25rem);
+  inset-block-start: calc(anchor(self-end) - 2px);
+  height: 0;
+  border-block-end: 2px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.pb-tabs:not(:has([role='tab'][aria-selected='true']))::after {
+  content: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-tabs::after {
+    transition: inset 0.3s var(--ease-spring);
+  }
+}
+@supports not (anchor-name: --a) {
+  .pb-tabs::after {
+    content: none;
+  }
+  .pb-tabs [role='tab'][aria-selected='true'] {
+    border-bottom-color: var(--accent);
+  }
+}
+
+/* Buttons give a little under the finger. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-press {
+    transition-timing-function: var(--ease-spring);
+    transition-duration: 0.18s;
+  }
+  :root:not([data-motion='calm']) .pb-press:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+
+/* Things that appear because you did something (answers, results, panels)
+   settle into place; --i staggers siblings. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-enter {
+    transition:
+      opacity 0.3s var(--ease-out),
+      translate 0.45s var(--ease-spring);
+    transition-delay: calc(var(--i, 0) * 50ms);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+}
+
+/* Status dots pop in when a result lands (they're keyed by status). */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-pop {
+    transition: scale 0.4s var(--ease-spring);
+
+    @starting-style {
+      scale: 0.2;
+    }
+  }
+}
+
+/* The highlighter: swept across a win, otherwise a static stroke. */
+.pb-sweep {
+  background-image: linear-gradient(transparent 55%, var(--mark-soft) 55% 92%, transparent 92%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.1em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-sweep {
+    animation: pb-sweep 0.6s 0.12s var(--ease-out) both;
+  }
+}
+@keyframes pb-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+/* The same stroke without the sweep (labels, previews). */
+.pb-sweep-static {
+  background-image: linear-gradient(transparent 58%, var(--mark-soft) 58% 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Flashcard: the card turns over as the answer appears. */
+.pb-card {
+  transform-origin: 50% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-card {
+    animation: pb-card-in 0.35s var(--ease-out) both;
+  }
+  :root:not([data-motion='calm']) .pb-card.pb-turn {
+    animation: pb-card-turn 0.45s var(--ease-out);
+  }
+}
+@keyframes pb-card-in {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+    rotate: 1deg;
+  }
+}
+@keyframes pb-card-turn {
+  40% {
+    transform: perspective(900px) rotateX(10deg) scale(0.985);
+  }
+}
+
+/* Progress fills slide to their new value. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='calm']) .pb-fill {
+    transition: scale 0.7s var(--ease-out);
+
+    @starting-style {
+      scale: 0 1;
+    }
+  }
+}
+
+/* Toasts spring in. */
+.pb-toast {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion='calm']) & {
+      animation: pb-toast-in 0.45s var(--ease-spring) both;
+    }
+  }
+}
+@keyframes pb-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.96;
+  }
 }
 
 html,
 body,
 #root {
   height: 100%;
+}
+
+/* Native controls and scrollbars follow the theme. */
+:root {
+  accent-color: var(--accent);
+  scrollbar-color: var(--rule-strong) transparent;
 }
 
 body {
@@ -105,6 +437,14 @@ body {
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  text-wrap: balance;
 }
 
 code,
@@ -124,14 +464,6 @@ kbd {
   outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
 
 /* Squared-notebook ground, used only behind the home board. */
 .graph-paper {
@@ -290,17 +622,6 @@ kbd {
   border-radius: 6px;
 }
 
-@keyframes pb-toast {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [class*='animate-[pb-toast'] {
-    animation: none;
-  }
-}
 
 /* ---------- Quest map: the Academy of Practice ---------- */
 /* Each scene element carries both palettes; the theme picks one, no JS. */
@@ -423,8 +744,15 @@ kbd {
 .pb-anchor-offline {
   anchor-name: --pb-offline;
 }
+.pb-anchor-appearance {
+  anchor-name: --pb-appearance;
+}
+.pb-appearance-panel {
+  position-anchor: --pb-appearance;
+}
 .pb-user-menu,
-.pb-offline-panel {
+.pb-offline-panel,
+.pb-appearance-panel {
   position-area: block-end span-inline-start;
   position-try-fallbacks: flip-block;
   inset: auto;
@@ -438,7 +766,8 @@ kbd {
 }
 @supports not (position-area: block-end) {
   .pb-user-menu,
-  .pb-offline-panel {
+  .pb-offline-panel,
+  .pb-appearance-panel {
     inset: 3rem 1rem auto auto;
     margin: 0;
   }
@@ -447,7 +776,9 @@ kbd {
 @media (prefers-reduced-motion: no-preference) {
   dialog.pb-modal,
   dialog.pb-modal::backdrop,
-  .pb-user-menu {
+  .pb-user-menu,
+  .pb-offline-panel,
+  .pb-appearance-panel {
     transition:
       opacity 0.15s ease-out,
       translate 0.15s ease-out,
@@ -455,7 +786,9 @@ kbd {
       overlay 0.15s allow-discrete;
   }
   dialog.pb-modal:not([open]),
-  .pb-user-menu:not(:popover-open) {
+  .pb-user-menu:not(:popover-open),
+  .pb-offline-panel:not(:popover-open),
+  .pb-appearance-panel:not(:popover-open) {
     opacity: 0;
     translate: 0 -0.25rem;
   }
@@ -464,7 +797,9 @@ kbd {
   }
   @starting-style {
     dialog.pb-modal[open],
-    .pb-user-menu:popover-open {
+    .pb-user-menu:popover-open,
+    .pb-offline-panel:popover-open,
+    .pb-appearance-panel:popover-open {
       opacity: 0;
       translate: 0 -0.25rem;
     }

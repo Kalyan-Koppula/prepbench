@@ -36,7 +36,7 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[filter,border-color,background-color] disabled:cursor-not-allowed',
+        'pb-press inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[filter,border-color,background-color,scale] disabled:cursor-not-allowed',
         size === 'sm' ? 'h-7 px-2.5 text-[13px]' : 'h-9 px-3.5 text-sm',
         variantClass[variant],
         className,
@@ -99,7 +99,8 @@ export function ProgressBar({ value, total, className }: { value: number; total:
       aria-valuemax={total}
       aria-valuenow={value}
     >
-      <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      {/* scaleX, not width: the fill animates on the compositor. */}
+      <div className="pb-fill h-full w-full origin-left rounded-full bg-accent" style={{ scale: `${pct / 100} 1` }} />
     </div>
   )
 }

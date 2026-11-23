@@ -30,7 +30,7 @@ function ChecklistSection({
         {items.map((item, i) => {
           const key = `${prefix}-${i}`
           return (
-            <li key={key} className="flex items-start gap-2 text-sm text-neutral-700 dark:text-neutral-300">
+            <li key={key} className="flex items-start gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 className="mt-0.5"

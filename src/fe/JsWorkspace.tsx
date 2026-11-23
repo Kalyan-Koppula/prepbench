@@ -135,7 +135,8 @@ export function TestResults({ run, names, empty, solvedKey }: { run: JsRunState 
           return (
             <li key={i}>
               <button type="button" onClick={() => setOpen(open === i ? null : i)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-sunken" aria-expanded={open === i}>
-                <span aria-hidden className={cx('size-2 shrink-0 rounded-full', status === 'pass' ? 'bg-pass' : status === 'fail' ? 'bg-fail' : 'bg-rule-strong')} />
+                {/* Keyed by status so each result pops in as it lands. */}
+                <span key={status} aria-hidden className={cx('pb-pop size-2 shrink-0 rounded-full', status === 'pass' ? 'bg-pass' : status === 'fail' ? 'bg-fail' : 'bg-rule-strong')} />
                 <span className="min-w-0 flex-1">{name}</span>
                 <span className="sr-only">{status}</span>
               </button>

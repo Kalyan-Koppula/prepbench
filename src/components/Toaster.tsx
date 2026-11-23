@@ -67,7 +67,7 @@ export function Toaster() {
       {toasts.map((t) => {
         const plain = t.tone === 'xp' || t.tone === 'xp-strong'
         return (
-          <div key={t.id} className={cx('animate-[pb-toast_.25s_ease-out] rounded-md text-sm shadow-lg', TONE[t.tone], !plain && 'pointer-events-auto w-full p-3')}>
+          <div key={t.id} className={cx('pb-toast rounded-md text-sm shadow-lg', TONE[t.tone], !plain && 'pointer-events-auto w-full p-3')}>
             {plain ? (
               t.text
             ) : (

@@ -218,7 +218,7 @@ function StatementPane({ problem, mock, onClose }: { problem: ProblemData; mock:
   ]
   return (
     <div className="flex h-full flex-col bg-paper">
-      <div role="tablist" aria-label="Problem panes" className="flex shrink-0 gap-1 border-b border-rule px-3">
+      <div role="tablist" aria-label="Problem panes" className="pb-tabs flex shrink-0 gap-1 border-b border-rule px-3">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -228,7 +228,7 @@ function StatementPane({ problem, mock, onClose }: { problem: ProblemData; mock:
             onClick={() => setTab(t.id)}
             className={cx(
               '-mb-px border-b-2 px-2.5 py-2.5 text-sm',
-              tab === t.id ? 'border-accent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink',
+              tab === t.id ? 'border-transparent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink',
             )}
           >
             {t.label}
@@ -339,9 +339,10 @@ function CaseChips({ results, selected, onSelect, labelPrefix = 'Case' }: { resu
           )}
         >
           <span
+            key={r.status}
             aria-hidden
             className={cx(
-              'size-1.5 rounded-full',
+              'pb-pop size-1.5 rounded-full',
               r.status === 'pass' && 'bg-pass',
               (r.status === 'fail' || r.status === 'error' || r.status === 'timeout') && 'bg-fail',
               (r.status === 'pending' || r.status === 'skipped') && 'bg-rule-strong',
@@ -409,7 +410,10 @@ function ResultView({ problem, run, mock }: { problem: ProblemData; run: RunStat
   return (
     <div className="space-y-4" aria-live="polite">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h3 className={cx('text-lg font-bold', run.running ? 'text-ink' : allPass ? 'text-pass' : 'text-fail')}>{verdict}</h3>
+        <h3 className={cx('text-lg font-bold', run.running ? 'text-ink' : allPass ? 'text-pass' : 'text-fail')}>
+          {/* The highlighter sweeps across a win. */}
+          <span className={cx(!run.running && allPass && 'pb-sweep')}>{verdict}</span>
+        </h3>
         {!run.running && (
           <span className="text-sm text-graphite">
             {passed} / {run.results.length} {run.kind === 'submit' ? 'tests' : 'cases'} passed
@@ -475,7 +479,7 @@ function ConsolePane({
   const current = fields[Math.min(selected, fields.length - 1)]
   return (
     <div className="flex h-full flex-col bg-paper">
-      <div role="tablist" aria-label="Console" className="flex shrink-0 items-center gap-1 border-b border-rule px-3">
+      <div role="tablist" aria-label="Console" className="pb-tabs flex shrink-0 items-center gap-1 border-b border-rule px-3">
         {(
           [
             ['cases', 'Test cases'],
@@ -490,7 +494,7 @@ function ConsolePane({
             onClick={() => setTab(id)}
             className={cx(
               '-mb-px border-b-2 px-2.5 py-2 text-sm',
-              tab === id ? 'border-accent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink',
+              tab === id ? 'border-transparent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink',
             )}
           >
             {label}

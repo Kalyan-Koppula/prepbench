@@ -63,6 +63,26 @@ function subscribe(listener: () => void) {
   }
 }
 
+export type Mode = 'system' | Theme
+
+/** Settings-panel control: follow the system, or pin light or dark. */
+export function setMode(mode: Mode) {
+  try {
+    if (mode === 'system') localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, mode)
+  } catch {
+    // Storage blocked: the meta below still applies the choice for this page.
+  }
+  applyMeta()
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+  if (meta && mode !== 'system') meta.content = mode
+  listeners.forEach((l) => l())
+}
+
+export function useMode(): Mode {
+  return useSyncExternalStore(subscribe, () => (typeof document === 'undefined' ? 'system' : (stored() ?? 'system')), () => 'system')
+}
+
 /** The scheme actually on screen: the pin if any, else the system's. */
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, current, () => 'light')

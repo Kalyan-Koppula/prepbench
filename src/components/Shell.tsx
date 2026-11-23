@@ -9,7 +9,7 @@ import { useOnline } from '../lib/network'
 import { finishNotesConnect } from '../lib/notesRepo'
 import { startPwa, takeOfflinePath } from '../lib/pwa'
 import { useClientValue } from '../lib/useClientValue'
-import { toggleTheme, useTheme } from '../lib/theme'
+import { AppearancePanel } from './AppearancePanel'
 import { InstallButton, OfflineBadge } from './ConnectionStatus'
 import { Modal } from './Modal'
 import { Toaster } from './Toaster'
@@ -117,28 +117,36 @@ export function Wordmark() {
   )
 }
 
-function ThemeToggle() {
-  const theme = useTheme()
-  const next = theme === 'dark' ? 'light' : 'dark'
+// Opens the appearance settings (theme, colours, corners, type, motion).
+function AppearanceButton() {
+  const [open, setOpen] = useState(false)
   return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken hover:text-ink"
-      aria-label={`Switch to ${next} theme`}
-      title={`Switch to ${next} theme`}
-    >
-      {theme === 'dark' ? (
-        <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-          <circle cx="10" cy="10" r="3.5" />
-          <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" />
+    <>
+      <button
+        type="button"
+        popoverTarget="appearance-panel"
+        aria-expanded={open}
+        className="pb-anchor-appearance pb-press grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken hover:text-ink"
+        aria-label="Appearance"
+        title="Appearance"
+      >
+        <svg viewBox="0 0 20 20" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+          <path d="M10 2.75a7.25 7.25 0 1 0 0 14.5c.9 0 1.4-.65 1.4-1.35 0-.4-.18-.75-.42-1.02-.22-.25-.36-.57-.36-.93 0-.75.6-1.35 1.35-1.35h1.6a3.68 3.68 0 0 0 3.68-3.68C17.25 5.6 14.06 2.75 10 2.75Z" />
+          <circle cx="6.4" cy="9.2" r="1" fill="currentColor" stroke="none" />
+          <circle cx="8.6" cy="6.2" r="1" fill="currentColor" stroke="none" />
+          <circle cx="12.2" cy="6.2" r="1" fill="currentColor" stroke="none" />
         </svg>
-      ) : (
-        <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-          <path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5Z" />
-        </svg>
-      )}
-    </button>
+      </button>
+      <div
+        id="appearance-panel"
+        popover="auto"
+        onToggle={(e) => setOpen(e.newState === 'open')}
+        className="pb-appearance-panel max-h-[calc(100dvh-4rem)] w-[23rem] overflow-y-auto rounded-xl border border-rule bg-raised p-4 text-ink shadow-[var(--shadow-pop)]"
+        aria-label="Appearance"
+      >
+        {open && <AppearancePanel compact />}
+      </div>
+    </>
   )
 }
 
@@ -324,7 +332,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-1">
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 shrink-0 border-b border-rule bg-paper/90 backdrop-blur">
+      <header data-pb-header className="sticky top-0 z-30 shrink-0 border-b border-rule bg-paper/85 backdrop-blur-md">
         <div className={cx('mx-auto flex h-12 items-center gap-2 px-4', !fullBleed && 'max-w-6xl')}>
           <button
             type="button"
@@ -340,13 +348,13 @@ export default function Shell({ children }: { children: ReactNode }) {
           <Link to="/" className="mr-1 rounded-md md:mr-3" aria-label="PrepBench home">
             <Wordmark />
           </Link>
-          <nav className="hidden min-w-0 items-center gap-0.5 text-sm md:flex" aria-label="Main">
+          <nav className="pb-navbar hidden min-w-0 items-center gap-0.5 text-sm md:flex" aria-label="Main">
             {links.map((l) => (
               <Link
                 key={l.to}
                 to={l.to}
                 aria-current={isActive(l.to, pathname) ? 'page' : undefined}
-                className={cx('flex items-center rounded-md px-2 py-1 whitespace-nowrap sm:px-2.5', isActive(l.to, pathname) ? 'bg-sunken font-semibold text-ink' : 'text-graphite hover:text-ink')}
+                className={cx('flex items-center rounded-md px-2 py-1 whitespace-nowrap transition-colors sm:px-2.5', isActive(l.to, pathname) ? 'font-semibold text-ink' : 'text-graphite hover:bg-sunken hover:text-ink')}
               >
                 {l.label}
                 {l.to === '/review' && <DueCount />}
@@ -378,7 +386,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 <path d="m13 13 4 4" />
               </svg>
             </button>
-            <ThemeToggle />
+            <AppearanceButton />
             <UserMenu />
           </div>
         </div>

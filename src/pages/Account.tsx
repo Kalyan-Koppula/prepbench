@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AppearancePanel } from '../components/AppearancePanel'
 import Backup from '../components/Backup'
 import { useOnline } from '../lib/network'
 import { ConnectLink } from '../items/NotesPane'
@@ -156,6 +157,16 @@ export default function Account() {
           Badges · {badges.filter((b) => b.earned).length}/{badges.length}
         </h2>
         <BadgeGrid badges={badges} />
+      </section>
+
+      <section aria-labelledby="appearance-h" className="mb-12">
+        <h2 id="appearance-h" className="mb-3 font-semibold">
+          Appearance
+        </h2>
+        <p className="mb-4 max-w-xl text-sm text-graphite">Saved on this device. Also in the palette button at the top of every page.</p>
+        <div className="max-w-2xl">
+          <AppearancePanel />
+        </div>
       </section>
 
       <NotesSettings />

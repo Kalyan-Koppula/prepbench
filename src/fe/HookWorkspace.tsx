@@ -1,5 +1,5 @@
 import { SandpackProvider, useSandpack } from '@codesandbox/sandpack-react'
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ReactTestRunner, REACT_TEST_SETUP } from '../components/ExerciseWorkspace'
 import { Button, cx, Spinner } from '../components/ui'
 import type { HookQuestionData } from '../lib/contentTypes'
@@ -106,9 +106,9 @@ function Results({ results, running }: { results: TestResult[] | null; running: 
       </div>
       <ul className="divide-y divide-rule rounded-md border border-rule">
         {results.map((r, i) => (
-          <li key={i} className="px-3 py-2 text-sm">
+          <li key={i} className="pb-enter px-3 py-2 text-sm" style={{ '--i': i } as CSSProperties}>
             <div className="flex items-center gap-2">
-              <span aria-hidden className={cx('size-2 shrink-0 rounded-full', r.pass ? 'bg-pass' : 'bg-fail')} />
+              <span aria-hidden className={cx('pb-pop size-2 shrink-0 rounded-full', r.pass ? 'bg-pass' : 'bg-fail')} />
               <span>{r.name}</span>
             </div>
             {!r.pass && r.error && <pre className="mt-2 rounded-md border border-fail/40 bg-sunken px-3 py-2 font-mono text-[12px] whitespace-pre-wrap">{r.error.slice(0, 1200)}</pre>}

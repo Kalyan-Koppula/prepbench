@@ -92,7 +92,7 @@ export function TabbedPane({ tabs, onClose, className }: { tabs: PaneTab[]; onCl
   const tab = tabs.find((t) => t.id === active) ?? tabs[0]
   return (
     <div className={cx('flex h-full flex-col bg-paper', className)}>
-      <div role="tablist" className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-rule px-3">
+      <div role="tablist" className="pb-tabs flex shrink-0 items-center gap-1 overflow-x-auto border-b border-rule px-3">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -100,7 +100,7 @@ export function TabbedPane({ tabs, onClose, className }: { tabs: PaneTab[]; onCl
             type="button"
             aria-selected={tab?.id === t.id}
             onClick={() => setActive(t.id)}
-            className={cx('-mb-px border-b-2 px-2.5 py-2.5 text-sm whitespace-nowrap', tab?.id === t.id ? 'border-accent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink')}
+            className={cx('-mb-px border-b-2 px-2.5 py-2.5 text-sm whitespace-nowrap', tab?.id === t.id ? 'border-transparent font-semibold text-ink' : 'border-transparent text-graphite hover:text-ink')}
           >
             {t.label}
           </button>

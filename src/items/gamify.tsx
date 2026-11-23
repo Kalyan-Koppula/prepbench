@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cx, ProgressBar } from '../components/ui'
 import { localDay, onXpAwarded, useStats, weekStartDay, type Stats } from '../lib/events'
 import { isLearned, useQuizProgress } from '../lib/quiz'
+import { celebrate, useCountUp } from '../lib/celebrate'
 import { toast } from '../lib/toast'
 import { addDays } from '../lib/xp'
 import { useMastery } from './mastery'
@@ -12,6 +13,9 @@ import { isDone, useItemStatus, type StatusOf } from './status'
 // ---------- Level and daily goal ----------
 
 export function LevelMeter({ stats }: { stats: Stats | null }) {
+  // Hooks before the early return: the XP figures count up as they change.
+  const inLevel = useCountUp(stats ? stats.xp - stats.level.current : 0)
+  const total = useCountUp(stats?.xp ?? 0)
   if (!stats) return <Placeholder label="Level" />
   const { level, current, next } = stats.level
   return (
@@ -19,11 +23,11 @@ export function LevelMeter({ stats }: { stats: Stats | null }) {
       <div className="flex items-baseline justify-between text-sm">
         <span className="font-semibold">Level {level}</span>
         <span className="tabular-nums text-graphite">
-          {stats.xp - current}/{next - current} XP
+          {inLevel}/{next - current} XP
         </span>
       </div>
       <ProgressBar value={stats.xp - current} total={next - current} className="mt-1.5 h-1.5" />
-      <p className="mt-1 text-xs text-faint">{stats.xp.toLocaleString('en-US')} XP all time</p>
+      <p className="mt-1 text-xs text-faint">{total.toLocaleString('en-US')} XP all time</p>
     </div>
   )
 }
@@ -355,8 +359,14 @@ export function useXpToasts() {
     const now = { goalMet: stats.today.goalMet, level: stats.level.level }
     const p = prev.current
     if (p) {
-      if (!p.goalMet && now.goalMet) toast(`Daily goal met · ${stats.streak.current}-day streak`, { tone: 'xp-strong' })
-      if (now.level > p.level) toast(`Level ${now.level}`, { tone: 'xp-strong' })
+      if (!p.goalMet && now.goalMet) {
+        toast(`Daily goal met: ${stats.streak.current}-day streak`, { tone: 'xp-strong' })
+        celebrate({ big: true })
+      }
+      if (now.level > p.level) {
+        toast(`Level ${now.level}`, { tone: 'xp-strong' })
+        celebrate({ big: true })
+      }
     }
     prev.current = now
   }, [stats])

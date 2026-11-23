@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, cx } from '../components/ui'
+import { celebrate } from '../lib/celebrate'
 import { emitActivity } from './activity'
 import { isCombo, useComboText } from '../lib/keys'
 import { useGoToItem, useItemNav, type NavSearch } from './nav'
@@ -120,6 +121,11 @@ export function SolvedPanel({ itemKey, className }: { itemKey: string; className
   const go = useGoToItem()
   const [rated, setRated] = useState<{ rating: Rating; days: number } | null>(null)
   const ratedRef = useRef(false)
+  const panel = useRef<HTMLDivElement>(null)
+  // The panel appears when a solution is accepted: celebrate from it.
+  useEffect(() => {
+    celebrate({ from: panel.current })
+  }, [])
 
   const rate = (rating: Rating) => {
     if (ratedRef.current || !item) return
@@ -145,7 +151,7 @@ export function SolvedPanel({ itemKey, className }: { itemKey: string; className
   if (!item) return null
   const nextTarget = nav.next ?? nav.nextUnsolved
   return (
-    <div className={cx('rounded-lg border border-pass/40 bg-raised p-4', className)}>
+    <div ref={panel} className={cx('pb-enter rounded-lg border border-pass/40 bg-raised p-4', className)}>
       {!rated ? (
         <>
           <p className="text-sm font-medium">How did that go? It decides when this comes back for review.</p>

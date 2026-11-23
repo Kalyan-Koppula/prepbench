@@ -1,4 +1,4 @@
-import { Editor, type OnMount } from '../lib/monaco'
+import { Editor, useMonacoTheme, type OnMount } from '../lib/monaco'
 import { useRef, useState } from 'react'
 import type { editor as MonacoEditorNS } from 'monaco-editor'
 
@@ -21,6 +21,7 @@ const MONACO_LANGUAGE: Record<CodeBlockProps['language'], string> = {
 export default function CodeBlock({ code, language }: CodeBlockProps) {
   const [height, setHeight] = useState(LINE_HEIGHT * code.split('\n').length + 28)
   const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null)
+  const monacoTheme = useMonacoTheme()
 
   function syncHeight() {
     const editor = editorRef.current
@@ -37,12 +38,12 @@ export default function CodeBlock({ code, language }: CodeBlockProps) {
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
+    <div className="overflow-hidden rounded-md border border-rule">
       <Editor
         height={height}
         language={MONACO_LANGUAGE[language]}
         value={code}
-        theme="vs-dark"
+        theme={monacoTheme}
         onMount={handleMount}
         options={{
           readOnly: true,

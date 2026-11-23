@@ -12,9 +12,9 @@ const statusLabel: Record<ProgressStatus, string> = {
 }
 
 const statusColor: Record<ProgressStatus, string> = {
-  'not-started': 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400',
-  'in-progress': 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-  solved: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  'not-started': 'bg-sunken text-graphite',
+  'in-progress': 'bg-mark-soft text-mark-ink',
+  solved: 'bg-accent-soft text-accent',
 }
 
 // Renders `code` and *emphasis* spans inside note text.
@@ -24,7 +24,7 @@ function InlineText({ text }: { text: string }) {
       {text.split(/(`[^`]+`|\*[^*]+\*)/).map((part, i) => {
         if (part.startsWith('`') && part.endsWith('`') && part.length > 1) {
           return (
-            <code key={i} className="rounded bg-neutral-100 px-1 font-mono text-[0.9em] dark:bg-neutral-800">
+            <code key={i} className="rounded bg-sunken px-1 font-mono text-[0.9em]">
               {part.slice(1, -1)}
             </code>
           )
@@ -39,8 +39,8 @@ function InlineText({ text }: { text: string }) {
 function NoteSection({ note }: { note: PrimitiveNote }) {
   return (
     <div className="mt-5">
-      <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{note.title}</h3>
-      <div className="mt-2 flex flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-300">
+      <h3 className="text-base font-semibold text-ink">{note.title}</h3>
+      <div className="mt-2 flex flex-col gap-2 text-sm text-graphite">
         {note.blocks.map((block, i) =>
           block.kind === 'paragraph' ? (
             <p key={i}>
@@ -101,10 +101,10 @@ function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
   )
 
   return (
-    <div className="mt-5 rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
+    <div className="mt-5 rounded-md border border-rule p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Exercise</p>
+          <p className="text-sm font-medium text-ink">Exercise</p>
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColor[status]}`}>
             {statusLabel[status]}
           </span>
@@ -112,12 +112,12 @@ function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="rounded-md border border-neutral-300 px-3 py-1 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+          className="rounded-md border border-rule-strong px-3 py-1 text-sm font-medium hover:bg-sunken"
         >
           {open ? 'Close exercise' : 'Try it'}
         </button>
       </div>
-      <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+      <p className="mt-1 text-sm text-graphite">
         Rebuild the concept from a blank stub, then run the tests. Hints appear as tests fail.
       </p>
       {open && (
@@ -134,8 +134,8 @@ function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
 export default function Primitives() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="text-2xl font-semibold text-neutral-900 dark:text-neutral-100">Primitives Refresher</h1>
-      <p className="mt-2 text-neutral-500 dark:text-neutral-400">
+      <h1 className="text-2xl font-semibold text-ink">Primitives Refresher</h1>
+      <p className="mt-2 text-graphite">
         The core mental-model concepts every machine-coding question draws on, side by side in React and
         vanilla JavaScript.
       </p>
@@ -143,20 +143,20 @@ export default function Primitives() {
       <div className="mt-8 flex flex-col gap-10">
         {primitives.map((p) => (
           <section key={p.id} id={p.id} className="scroll-mt-20">
-            <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{p.name}</h2>
-            {p.definition && <p className="mt-1 text-neutral-500 dark:text-neutral-400">{p.definition}</p>}
+            <h2 className="text-lg font-semibold text-ink">{p.name}</h2>
+            {p.definition && <p className="mt-1 text-graphite">{p.definition}</p>}
 
             <div className={`mt-4 grid grid-cols-1 gap-4 ${p.reactSnippet ? 'md:grid-cols-2' : ''}`}>
               {p.reactSnippet && (
                 <div>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">React</p>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-faint">React</p>
                   <ClientOnly fallback={<pre className="overflow-x-auto rounded-md bg-sunken p-3 text-[13px]">{p.reactSnippet}</pre>}>
                     <CodeBlock code={p.reactSnippet} language="jsx" />
                   </ClientOnly>
                 </div>
               )}
               <div>
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-faint">
                   {p.reactSnippet ? 'Vanilla' : 'JavaScript'}
                 </p>
                 <ClientOnly fallback={<pre className="overflow-x-auto rounded-md bg-sunken p-3 text-[13px]">{p.vanillaSnippet}</pre>}>
@@ -165,15 +165,15 @@ export default function Primitives() {
               </div>
             </div>
 
-            <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-300">
+            <p className="mt-3 text-sm text-graphite">
               <span className="font-medium">Why it matters: </span>
               {p.whyItMatters}
             </p>
 
             {p.whenToUse && (
               <div className="mt-3">
-                <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">When to use it</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-neutral-600 dark:text-neutral-300">
+                <p className="text-sm font-medium text-graphite">When to use it</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-graphite">
                   {p.whenToUse.map((tip) => (
                     <li key={tip}>{tip}</li>
                   ))}

@@ -1,5 +1,5 @@
-import { Editor } from '../lib/monaco'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Editor, useMonacoTheme } from '../lib/monaco'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   SandpackLayout,
   SandpackPreview,
@@ -64,6 +64,7 @@ export const REACT_TEST_SETUP = {
 }
 
 function ReactSyncEditor({ code, onChange }: { code: string; onChange: (value: string) => void }) {
+  const monacoTheme = useMonacoTheme()
   const { sandpack } = useSandpack()
 
   return (
@@ -71,7 +72,7 @@ function ReactSyncEditor({ code, onChange }: { code: string; onChange: (value: s
       height="100%"
       language="javascript"
       value={code}
-      theme="vs-dark"
+      theme={monacoTheme}
       onChange={(value) => {
         const next = value ?? ''
         onChange(next)
@@ -87,19 +88,19 @@ function TestResultsPanel({ results }: { results: TestResult[] | null }) {
   const passing = results.filter((r) => r.pass).length
 
   return (
-    <div className="rounded-md border border-neutral-200 p-3 text-sm dark:border-neutral-800">
-      <p className={`font-medium ${allPassed(results) ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+    <div className="rounded-md border border-rule p-3 text-sm">
+      <p className={`font-medium ${allPassed(results) ? 'text-pass' : 'text-fail'}`}>
         {results.length === 0 ? 'No tests ran.' : `${passing}/${results.length} tests passing`}
       </p>
       <ul className="mt-2 space-y-1">
         {results.map((r, i) => (
-          <li key={`${r.name}-${i}`} className="flex gap-2">
-            <span className={r.pass ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+          <li key={`${r.name}-${i}`} className="pb-enter flex gap-2" style={{ '--i': i } as CSSProperties}>
+            <span className={r.pass ? 'text-pass' : 'text-fail'}>
               {r.pass ? '✓' : '✗'}
             </span>
-            <span className="text-neutral-700 dark:text-neutral-300">
+            <span className="text-ink">
               {r.name}
-              {r.error && <span className="block font-mono text-xs text-neutral-500 dark:text-neutral-400">{r.error}</span>}
+              {r.error && <span className="block font-mono text-xs text-graphite">{r.error}</span>}
             </span>
           </li>
         ))}
@@ -115,7 +116,7 @@ function RunTestsButton({ onClick, disabled, dim, label = 'Run tests' }: { onCli
       onClick={onClick}
       disabled={disabled}
       aria-disabled={dim || undefined}
-      className={`rounded-md bg-neutral-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 ${dim ? 'opacity-50' : ''}`}
+      className={`rounded-md bg-ink px-3 py-1 text-xs font-medium text-paper disabled:opacity-50 ${dim ? 'opacity-50' : ''}`}
     >
       {label}
     </button>
@@ -320,7 +321,7 @@ function ReactWorkspace({
       <div className={`flex flex-col gap-3 md:grid md:h-105 ${paneView === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
         {showCode && (
           <div
-            className={`order-2 ${paneHeight} overflow-hidden rounded-md border border-neutral-200 md:order-1 md:h-full dark:border-neutral-800`}
+            className={`order-2 ${paneHeight} overflow-hidden rounded-md border border-rule md:order-1 md:h-full`}
           >
             <ReactSyncEditor code={code} onChange={onChange} />
           </div>
@@ -358,6 +359,7 @@ function VanillaWorkspace({
   tests?: string
   onTestResults: (results: TestResult[], code: string) => void
 }) {
+  const monacoTheme = useMonacoTheme()
   const [preview, setPreview] = useState(code)
   const [runKey, setRunKey] = useState(0)
   const timeoutRef = useRef<number | undefined>(undefined)
@@ -397,13 +399,13 @@ function VanillaWorkspace({
     <div className={`flex flex-col gap-3 md:grid md:h-105 ${paneView === 'split' ? 'md:grid-cols-2' : 'md:grid-cols-1'}`}>
       {showCode && (
         <div
-          className={`order-2 ${paneHeight} overflow-hidden rounded-md border border-neutral-200 md:order-1 md:h-full dark:border-neutral-800`}
+          className={`order-2 ${paneHeight} overflow-hidden rounded-md border border-rule md:order-1 md:h-full`}
         >
           <Editor
             height="100%"
             language="html"
             value={code}
-            theme="vs-dark"
+            theme={monacoTheme}
             onChange={(value) => onChange(value ?? '')}
             options={editorOptions}
           />
@@ -415,7 +417,7 @@ function VanillaWorkspace({
             <button
               type="button"
               onClick={() => setPreview(code)}
-              className="rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+              className="rounded-md border border-rule-strong px-3 py-1 text-xs font-medium hover:bg-sunken"
             >
               Run
             </button>
@@ -432,7 +434,7 @@ function VanillaWorkspace({
             srcDoc={preview}
             sandbox="allow-scripts allow-same-origin allow-forms"
             onLoad={handleLoad}
-            className="h-full w-full rounded-md border border-neutral-200 bg-white dark:border-neutral-800"
+            className="h-full w-full rounded-md border border-rule bg-white"
           />
         </div>
       )}
@@ -452,6 +454,7 @@ function FunctionWorkspace({
   tests?: string
   onTestResults: (results: TestResult[], code: string) => void
 }) {
+  const monacoTheme = useMonacoTheme()
   const [running, setRunning] = useState(false)
 
   async function runTests() {
@@ -465,12 +468,12 @@ function FunctionWorkspace({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="h-80 overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
+      <div className="h-80 overflow-hidden rounded-md border border-rule">
         <Editor
           height="100%"
           language="javascript"
           value={code}
-          theme="vs-dark"
+          theme={monacoTheme}
           onChange={(value) => onChange(value ?? '')}
           options={editorOptions}
         />
@@ -582,7 +585,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {modes.length > 1 && (
-            <div className="flex overflow-hidden rounded-md border border-neutral-300 text-sm dark:border-neutral-700">
+            <div className="flex overflow-hidden rounded-md border border-rule-strong text-sm">
               {modes.map((m) => (
                 <button
                   key={m}
@@ -593,8 +596,8 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
                   }}
                   className={`px-3 py-1 ${
                     mode === m
-                      ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
-                      : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'
+                      ? 'bg-ink text-paper'
+                      : 'text-graphite hover:bg-sunken'
                   }`}
                 >
                   {m === 'react' ? 'React' : 'Vanilla JS'}
@@ -604,7 +607,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
           )}
 
           {showPaneToggle && (
-            <div className="flex overflow-hidden rounded-md border border-neutral-300 text-sm dark:border-neutral-700">
+            <div className="flex overflow-hidden rounded-md border border-rule-strong text-sm">
               {(['split', 'code', 'preview'] as const).map((v) => (
                 <button
                   key={v}
@@ -613,8 +616,8 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
                   aria-pressed={paneView === v}
                   className={`px-3 py-1 ${
                     paneView === v
-                      ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
-                      : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'
+                      ? 'bg-ink text-paper'
+                      : 'text-graphite hover:bg-sunken'
                   }`}
                 >
                   {paneViewLabel[v]}
@@ -625,14 +628,14 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
         </div>
 
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-neutral-500 dark:text-neutral-400">{statusLabel[status]}</span>
+          <span className="text-graphite">{statusLabel[status]}</span>
           {/* Passing tests is the primary "solved" signal (Section 11.5); the
               manual toggle stays only where this mode has no tests yet. */}
           {!hasTests && (
             <button
               type="button"
               onClick={toggleSolved}
-              className="rounded-md border border-neutral-300 px-3 py-1 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+              className="rounded-md border border-rule-strong px-3 py-1 font-medium hover:bg-sunken"
             >
               {status === 'solved' ? 'Unmark solved' : 'Mark as solved'}
             </button>
@@ -682,7 +685,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
           {hints.slice(0, hintsShown).map((hint, i) => (
             <p
               key={hint}
-              className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+              className="rounded-md border border-mark bg-mark-soft px-3 py-2 text-ink"
             >
               <span className="font-medium">Hint {i + 1}: </span>
               {hint}
@@ -692,7 +695,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
             <button
               type="button"
               onClick={showNextHint}
-              className="self-start text-neutral-500 underline hover:text-neutral-900 dark:hover:text-neutral-100"
+              className="self-start text-graphite underline hover:text-ink"
             >
               {hintsShown === 0 ? 'Show a hint' : 'Show next hint'}
             </button>
@@ -701,12 +704,12 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
       )}
 
       {!solutionRevealed && failedRunCount >= REVEAL_SOLUTION_AFTER && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-accent-soft px-3 py-2 text-sm">
           <span>Stuck after {failedRunCount} failed runs? Compare against the model solution.</span>
           <button
             type="button"
             onClick={revealSolution}
-            className="rounded-md bg-sky-700 px-3 py-1 font-medium text-white dark:bg-sky-300 dark:text-sky-950"
+            className="rounded-md bg-accent px-3 py-1 font-medium text-accent-ink"
           >
             Reveal solution
           </button>
@@ -717,7 +720,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
         <div className={`grid grid-cols-1 gap-4 ${solutionPanes.length > 1 ? 'md:grid-cols-2' : ''}`}>
           {solutionPanes.map((pane) => (
             <div key={pane.label}>
-              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-400">{pane.label}</p>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-faint">{pane.label}</p>
               <CodeBlock code={pane.code} language={pane.language} />
             </div>
           ))}
@@ -729,24 +732,24 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
           <button
             type="button"
             onClick={hideSolution}
-            className="text-sm text-neutral-500 underline hover:text-neutral-900 dark:hover:text-neutral-100"
+            className="text-sm text-graphite underline hover:text-ink"
           >
             Hide solution
           </button>
         ) : confirmingReveal ? (
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-neutral-600 dark:text-neutral-300">Reveal the solution? You can hide it again.</span>
+            <span className="text-graphite">Reveal the solution? You can hide it again.</span>
             <button
               type="button"
               onClick={revealSolution}
-              className="rounded-md bg-neutral-900 px-3 py-1 font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+              className="rounded-md bg-ink px-3 py-1 font-medium text-paper"
             >
               Reveal
             </button>
             <button
               type="button"
               onClick={() => setConfirmingReveal(false)}
-              className="text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+              className="text-graphite hover:text-ink"
             >
               Cancel
             </button>
@@ -755,7 +758,7 @@ export default function ExerciseWorkspace({ exercise, store }: { exercise: Exerc
           <button
             type="button"
             onClick={() => setConfirmingReveal(true)}
-            className="text-sm text-neutral-500 underline hover:text-neutral-900 dark:hover:text-neutral-100"
+            className="text-sm text-graphite underline hover:text-ink"
           >
             Show Solution
           </button>
