@@ -32,6 +32,7 @@
     "@tiptap/pm": "^3.35.0",
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "@tiptap/suggestion": "3.35.0",
     "gray-matter": "^4.0.3",
     "js-yaml": "^5.5.0",
     "linkedom": "^0.18.15",

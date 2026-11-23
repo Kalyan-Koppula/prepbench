@@ -64,7 +64,7 @@ export function QuizSession({ cards, title, backTo }: { cards: SessionCard[]; ti
   useEffect(() => {
     if (!current) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement | null)?.isContentEditable) return
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault()
         if (!revealed) setRevealed(true)

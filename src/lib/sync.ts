@@ -144,7 +144,7 @@ export function clearLocalProgress() {
   // Notes and the GitHub connection belong to the person signing out.
   clearLocalNotes()
   try {
-    for (const k of ['prepbench-notes-github', 'prepbench-notes-dirty', 'prepbench-notes-shas']) localStorage.removeItem(k)
+    for (const k of ['prepbench-notes-github', 'prepbench-notes-dirty', 'prepbench-notes-queued', 'prepbench-notes-shas', 'prepbench-notes-front']) localStorage.removeItem(k)
     localStorage.removeItem(USER_KEY)
   } catch {
     // ignore

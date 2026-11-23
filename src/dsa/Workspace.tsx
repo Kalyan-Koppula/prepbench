@@ -730,6 +730,8 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
   const [panelOpen, setPanelOpen] = useState(true)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Bold in a rich-text editor (Notes) handles ⌘B itself and marks it handled.
+      if (e.defaultPrevented) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
         setPanelOpen((o) => !o)

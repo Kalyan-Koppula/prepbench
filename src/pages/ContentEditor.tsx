@@ -339,6 +339,21 @@ export default function ContentEditor({ item }: { item?: string }) {
   }, [docs])
 
   const dirty = Object.values(docs).filter(isDirty)
+
+  // ⌘S / Ctrl+S anywhere on the page opens Publish instead of the browser's
+  // "Save page" dialog (drafts already save themselves).
+  const canPublish = dirty.length > 0 && online
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 's' || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      if (canPublish) setDialog('publish')
+      else toast(online ? 'Nothing to publish' : 'Publishing needs a connection', { id: 'content-save', tone: 'info', detail: 'Drafts are kept in this browser automatically.', duration: 2500 })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [canPublish, online])
+
   useEffect(() => {
     if (!dirty.length) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()

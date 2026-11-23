@@ -42,6 +42,13 @@ export function setNoteLocal(key: string, text: string) {
   write({ ...read(), [key]: text })
 }
 
+export function removeNoteLocal(key: string) {
+  if (!(key in read())) return
+  const next = { ...read() }
+  delete next[key]
+  write(next)
+}
+
 export function clearLocalNotes() {
   write({})
 }

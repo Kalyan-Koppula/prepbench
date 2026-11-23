@@ -125,6 +125,8 @@ export function WorkspaceLayout({ left, editor, results, banner, title }: { left
   const [open, setOpen] = useState(true)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Bold in a rich-text editor (Notes) handles ⌘B itself and marks it handled.
+      if (e.defaultPrevented) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
         setOpen((o) => !o)
