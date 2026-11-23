@@ -173,6 +173,9 @@ function UserMenu() {
           <div className="truncate font-medium">{user.name}</div>
           <div className="truncate text-xs text-graphite">@{user.login}</div>
         </div>
+        <Link to="/notes" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
+          My notes
+        </Link>
         <Link to="/account" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
           Account
         </Link>
@@ -236,6 +239,11 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
           ))}
           {user && (
             <>
+              <li>
+                <Link to="/notes" onClick={onClose} className="block py-3 text-base text-graphite">
+                  My notes
+                </Link>
+              </li>
               <li>
                 <Link to="/account" onClick={onClose} className="block py-3 text-base text-graphite">
                   Account

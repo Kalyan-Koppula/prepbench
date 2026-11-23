@@ -343,3 +343,30 @@ if (isBrowser) {
     if (isOnline()) void flushDirty()
   })
 }
+
+// ---------- Listing ----------
+
+export function keyFromPath(path: string): string | null {
+  const m = path.match(/^([a-z0-9-]+)\/(.+)\.md$/)
+  return m ? `${m[1]}:${m[2]}` : null
+}
+
+// Item keys with a note file in the connected repo (all devices), or null
+// when not connected or unreachable.
+export async function listRemoteNotes(): Promise<string[] | null> {
+  load()
+  const c = connection
+  if (!c?.repo || c.problem || !isOnline()) return null
+  try {
+    const res = await api(`/repos/${c.owner}/${c.repo}/git/trees/HEAD?recursive=1`)
+    if (!res.ok) return null
+    const { tree } = (await res.json()) as { tree: { path: string; type: string }[] }
+    return tree.filter((t) => t.type === 'blob' && t.path !== 'README.md').map((t) => keyFromPath(t.path)).filter((k): k is string => !!k)
+  } catch {
+    return null
+  }
+}
+
+export function unsavedNoteKeys(): string[] {
+  return isBrowser ? dirtyKeys() : []
+}

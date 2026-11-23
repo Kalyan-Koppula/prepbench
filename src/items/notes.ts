@@ -56,3 +56,15 @@ export function useNote(key: string) {
     () => '',
   )
 }
+
+// Every note in this browser, re-rendering as any of them changes.
+export function useAllNotes(): Store {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => read(),
+    () => EMPTY,
+  )
+}
