@@ -9,7 +9,8 @@ import { env } from 'cloudflare:workers'
 import { PROFILE_COOKIE, SESSION_COOKIE, userForToken, type Role, type SessionUser, type Status } from './auth'
 import { sha256Hex } from './tokens'
 
-const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise', 'fe', 'review', 'notes'])
+const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise', 'fe', 'review'])
+// Notes are never stored here: they go to the user's own GitHub repo.
 const MAX_ROW_BYTES = 200_000
 
 class HttpError extends Error {

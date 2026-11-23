@@ -14,12 +14,14 @@ export const Route = createFileRoute('/admin_/content')({
     if (!isAdmin(user)) throw redirect({ to: '/' })
   },
   head: () => ({ meta: [{ title: 'Content · PrepBench' }] }),
-  component: () => {
-    const { item } = Route.useSearch()
-    return (
-      <ClientOnly fallback={<Spinner label="Loading editor" />}>
-        <ContentEditor item={item} />
-      </ClientOnly>
-    )
-  },
+  component: ContentPage,
 })
+
+function ContentPage() {
+  const { item } = Route.useSearch()
+  return (
+    <ClientOnly fallback={<Spinner label="Loading editor" />}>
+      <ContentEditor item={item} />
+    </ClientOnly>
+  )
+}

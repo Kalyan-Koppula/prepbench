@@ -10,7 +10,17 @@
   // of the one account that manages admins (github.com/Kalyan-Koppula).
   // GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are secrets (`wrangler secret
   // put`; .dev.vars locally) from the "Sign in with GitHub" OAuth App.
-  "vars": { "PRERENDER_TOKEN": "", "SUPER_ADMIN_GITHUB_ID": "82459423" },
+  // CONTENT_APP_ID: the "PrepBench Content" GitHub App (admin editor; its
+  // private key is the CONTENT_APP_PRIVATE_KEY secret, PKCS#8).
+  // NOTES_APP_*: the public "PrepBench Notes" GitHub App users install on
+  // their own notes repo (NOTES_APP_CLIENT_SECRET is a secret).
+  "vars": {
+    "PRERENDER_TOKEN": "",
+    "SUPER_ADMIN_GITHUB_ID": "82459423",
+    "CONTENT_APP_ID": "",
+    "NOTES_APP_SLUG": "",
+    "NOTES_APP_CLIENT_ID": ""
+  },
   // Pages and server functions go through src/server.ts first so pages are
   // only served to signed-in users. Hashed build assets, icons and the
   // service worker are public and skip the Worker: that keeps a fresh offline

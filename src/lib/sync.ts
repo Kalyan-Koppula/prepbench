@@ -3,10 +3,11 @@
 // sign-in the server copy is pulled and applied, and anything only known
 // locally is pushed up.
 import { clearEventsQueue } from './events'
+import { clearLocalNotes } from '../items/notes'
 import { isNetworkError, markReachable } from './network'
 import { deleteProgress, pullProgress, pushProgress, type Json, type ProgressRow } from '../server/fns'
 
-export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe' | 'review' | 'notes'
+export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe' | 'review'
 
 export interface SyncStore {
   kind: Kind
@@ -44,7 +45,8 @@ function savePending() {
 function loadPending() {
   try {
     const rows = JSON.parse(localStorage.getItem(PENDING_KEY) ?? '[]') as ProgressRow[]
-    for (const r of rows) if (!pending.has(rowKey(r.kind, r.key))) pending.set(rowKey(r.kind, r.key), r)
+    // Notes no longer sync to the server (they go to the user's GitHub repo).
+    for (const r of rows) if (r.kind !== 'notes' && !pending.has(rowKey(r.kind, r.key))) pending.set(rowKey(r.kind, r.key), r)
   } catch {
     // ignore
   }
@@ -139,7 +141,10 @@ export function clearLocalProgress() {
     // ignore
   }
   for (const store of stores.values()) store.clear()
+  // Notes and the GitHub connection belong to the person signing out.
+  clearLocalNotes()
   try {
+    for (const k of ['prepbench-notes-github', 'prepbench-notes-dirty', 'prepbench-notes-shas']) localStorage.removeItem(k)
     localStorage.removeItem(USER_KEY)
   } catch {
     // ignore

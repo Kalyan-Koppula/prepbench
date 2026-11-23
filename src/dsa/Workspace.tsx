@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 import { ClientOnly, Link } from '@tanstack/react-router'
 import { revealSolution, SolvedPanel } from '../items/ItemNav'
 import { useTabParam } from '../items/nav'
-import { getNote, saveNote } from '../items/notes'
+import { NotesPane } from '../items/NotesPane'
 import { useReviews } from '../items/review'
 import Split from '../components/Split'
 import { Button, cx, DifficultyText, Kbd, Spinner } from '../components/ui'
@@ -195,28 +195,12 @@ function Editorial({ problem, unlocked, mock }: { problem: ProblemData; unlocked
 }
 
 function Notes({ slug }: { slug: string }) {
-  const key = `dsa:${slug}`
-  const [text, setText] = useState(() => getNote(key) ?? getRecord(slug)?.notes ?? '')
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <div className="flex h-full flex-col">
-      <label htmlFor="notes" className="text-sm text-graphite">
-        Say it before you code. Write the idea in one sentence, the time and space, and the edge cases you'll test. Interviewers score this part too.
-      </label>
-      <textarea
-        id="notes"
-        value={text}
-        onChange={(e) => {
-          const v = e.target.value
-          setText(v)
-          clearTimeout(timer.current)
-          timer.current = setTimeout(() => saveNote(key, v), 400)
-        }}
-        placeholder={'Idea: …\nTime: O(…)  Space: O(…)\nEdge cases: empty input, duplicates, …'}
-        className="mt-3 min-h-64 flex-1 resize-none rounded-md border border-rule bg-raised p-3 font-mono text-[13px] leading-relaxed outline-none focus:border-accent"
-      />
-    </div>
+    <NotesPane
+      itemKey={`dsa:${slug}`}
+      fallback={getRecord(slug)?.notes}
+      prompt="Say it before you code. Write the idea in one sentence, the time and space, and the edge cases you'll test. Interviewers score this part too."
+    />
   )
 }
 

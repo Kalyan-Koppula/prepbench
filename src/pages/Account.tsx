@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Backup from '../components/Backup'
 import { useOnline } from '../lib/network'
+import { ConnectLink } from '../items/NotesPane'
+import { disconnectNotes, NEW_REPO_URL, useNotesConnection } from '../lib/notesRepo'
 import { useSession } from '../lib/session'
 import { setDailyGoal } from '../server/gamification'
 import { BadgeGrid, LevelMeter, useBadges } from '../items/gamify'
@@ -43,6 +45,59 @@ function DailyGoal() {
       </div>
       <p className="mt-2 text-xs text-faint">Changing it re-scores past days too, so streaks reflect the goal you hold yourself to now.</p>
     </div>
+  )
+}
+
+function NotesSettings() {
+  const { approved } = useSession()
+  const conn = useNotesConnection()
+  return (
+    <section aria-labelledby="notes-h" className="mb-12">
+      <h2 id="notes-h" className="font-semibold">
+        Notes
+      </h2>
+      <p className="mt-1 max-w-xl text-sm text-graphite">Your notes are saved to a repo in your own GitHub account, never on PrepBench. Without one, they stay in this browser.</p>
+      <div className="mt-3 text-sm">
+        {!approved ? (
+          <p className="text-graphite">Available once an admin approves your account.</p>
+        ) : conn?.repo ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Saving to{' '}
+              <a href={`https://github.com/${conn.owner}/${conn.repo}`} target="_blank" rel="noreferrer" className="font-mono text-accent">
+                {conn.owner}/{conn.repo}
+              </a>
+            </span>
+            {conn.problem && <span className="text-fail">{conn.problem}</span>}
+            <ConnectLink mode="authorize" className="text-graphite underline underline-offset-2 hover:text-ink">
+              Reconnect
+            </ConnectLink>
+            <button
+              type="button"
+              onClick={() => confirm('Stop saving notes to GitHub on this device? Your notes stay in the repo.') && disconnectNotes()}
+              className="text-graphite underline underline-offset-2 hover:text-ink"
+            >
+              Disconnect
+            </button>
+          </div>
+        ) : (
+          <p>
+            <a href={NEW_REPO_URL} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+              Create a notes repo
+            </a>
+            , then{' '}
+            <ConnectLink mode="install" className="text-accent underline underline-offset-2">
+              give PrepBench access to it
+            </ConnectLink>
+            . Already set up?{' '}
+            <ConnectLink mode="authorize" className="text-accent underline underline-offset-2">
+              Reconnect
+            </ConnectLink>
+            .
+          </p>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -102,6 +157,8 @@ export default function Account() {
         </h2>
         <BadgeGrid badges={badges} />
       </section>
+
+      <NotesSettings />
 
       <div className="max-w-md">
         <Backup />

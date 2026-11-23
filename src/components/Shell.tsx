@@ -6,6 +6,7 @@ import { useSession } from '../lib/session'
 import { isAdmin } from '../server/auth'
 import { useComboKeys } from '../lib/keys'
 import { useOnline } from '../lib/network'
+import { finishNotesConnect } from '../lib/notesRepo'
 import { startPwa, takeOfflinePath } from '../lib/pwa'
 import { useClientValue } from '../lib/useClientValue'
 import { toggleTheme, useTheme } from '../lib/theme'
@@ -293,6 +294,8 @@ export default function Shell({ children }: { children: ReactNode }) {
     // "/" instead; render the page that was asked for.
     const path = takeOfflinePath()
     if (path && path !== '/') router.history.replace(path)
+    // Back from connecting GitHub for notes (token in the URL fragment).
+    void finishNotesConnect()
   }, [router])
   const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|admin\/content|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
   const bare = pathname === '/login'

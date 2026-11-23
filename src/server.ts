@@ -6,6 +6,7 @@
 import handler from '@tanstack/react-start/server-entry'
 import { decodeProfile, encodeProfile, parseCookie, PROFILE_COOKIE, profileCookieHeader, SESSION_COOKIE, sessionCookieHeader, userForToken, type SessionUser } from './server/auth'
 import { handleGitHubAuth } from './server/github'
+import { handleNotesAuth } from './server/notesAuth'
 
 const PUBLIC_PREFIXES = ['/assets/', '/.well-known/', '/icons/']
 // sw.js and the web manifest must load without a session: the browser fetches
@@ -67,6 +68,9 @@ export default {
     }
     if (user && PUBLIC_PAGES.has(path)) {
       return redirect(`${url.origin}/`)
+    }
+    if (user && path.startsWith('/auth/notes/')) {
+      return handleNotesAuth(request, env, user)
     }
 
     let res: Response | undefined

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { queuePush, registerStore } from '../lib/sync'
 
-// Free-text notes per item ("say it before you code").
+// Per-item notes, cached in this browser. They're never sent to PrepBench's
+// server: src/lib/notesRepo.ts saves them to the user's own GitHub repo.
 const KEY = 'prepbench-notes'
 type Store = Record<string, string>
 const EMPTY: Store = {}
@@ -29,20 +29,21 @@ function write(next: Store) {
   listeners.forEach((l) => l())
 }
 
-registerStore({
-  kind: 'notes',
-  snapshot: () => read(),
-  applyRemote: (rows) => write({ ...read(), ...(rows as Store) }),
-  clear: () => write({}),
-})
-
 export function getNote(key: string) {
   return read()[key]
 }
 
-export function saveNote(key: string, text: string) {
+export function listNotes(): Store {
+  return Object.fromEntries(Object.entries(read()).filter(([, v]) => v.trim()))
+}
+
+export function setNoteLocal(key: string, text: string) {
+  if (read()[key] === text) return
   write({ ...read(), [key]: text })
-  queuePush('notes', key, text)
+}
+
+export function clearLocalNotes() {
+  write({})
 }
 
 export function useNote(key: string) {
