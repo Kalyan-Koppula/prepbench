@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "oxlint",
+    "content:pull": "git submodule update --init --remote content",
     "content:check": "bun scripts/content/check.ts",
     "db:migrate": "wrangler d1 migrations apply prepbench --local",
     "db:migrate:remote": "wrangler d1 migrations apply prepbench --remote",

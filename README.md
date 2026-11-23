@@ -17,7 +17,7 @@ Personal interview-prep workbench for DSA and frontend rounds. A TanStack Start 
 
 ```bash
 git clone --recurse-submodules https://github.com/Kalyan-Koppula/prepbench.git
-git submodule update --remote content                # pull the latest content
+bun run content:pull                                # pull the latest content (published edits merge on GitHub)
 bun install
 bun run db:migrate                                  # create the local D1 schema
 # .env: GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET from a dev OAuth App
