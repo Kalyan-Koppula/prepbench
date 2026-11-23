@@ -9,14 +9,15 @@ Personal interview-prep workbench for DSA and frontend rounds. A TanStack Start 
 - **Read**: cheat-sheet articles covering JS, the browser, CSS, React 19, performance and accessibility, plus frontend system design. An "AI for engineers" section covers LLM foundations, tool calling, MCP and UTCP, agents, RAG, production concerns and the AI questions now asked in interviews.
 - **Java**: a four-week track (language, OOP, collections, concurrency, tooling, Spring core, Spring Boot REST, JPA and security) with 44 articles, flashcard decks with spaced review, and 34 JUnit-graded exercises plus a Spring Boot capstone in `java/`.
 - **Offline and desktop app**: installs as a PWA from Chrome or Edge and works without a network: problems, articles, decks and the JS/TS runners. React sandboxes, sync and account changes wait for a connection. See [docs/offline-pwa-plan.md](docs/offline-pwa-plan.md).
-- **Accounts**: email and password sign-in. Admins create users at `/admin`; everyone changes their own password at `/account`. Progress syncs to D1 as you work and is cached in the browser.
+- **Accounts**: sign in with GitHub (no passwords). Anyone can sign in; new accounts wait for approval and can use everything, but nothing is stored on the server for them until an admin approves them at `/admin`. The super admin (`SUPER_ADMIN_GITHUB_ID`) is the only one who makes or removes admins. Approved accounts sync progress to D1 as they work.
 
 ## Develop
 
 ```bash
 bun install
 bun run db:migrate                                  # create the local D1 schema
-bun scripts/admin/create-user.ts --email you@example.com --password '...' --role admin
+# .env: GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET from a dev OAuth App
+# (callback http://localhost:5173/auth/github/callback)
 bun run dev                                         # http://localhost:5173, local D1
 bun run content:check                               # validate content, run every reference solution
 bun run build && bun run preview                    # production build, prerender, serve through the Worker
@@ -29,7 +30,8 @@ Content is compiled on start and on every edit in `content/`.
 ```bash
 npx wrangler login                                  # once
 bun run db:migrate:remote                           # apply migrations to the production database
-bun scripts/admin/create-user.ts --email you@example.com --password '...' --role admin --remote
+npx wrangler secret put GITHUB_CLIENT_ID                # prod OAuth App (callback <site>/auth/github/callback)
+npx wrangler secret put GITHUB_CLIENT_SECRET
 bun run deploy                                      # content check, build, typecheck, wrangler deploy
 ```
 
@@ -40,8 +42,9 @@ The D1 database id lives in `wrangler.jsonc`. `wrangler d1 create prepbench` cre
 - `content/`: markdown, JSON and TS sources. See [docs/content-guide.md](docs/content-guide.md) for the authoring format.
 - `scripts/content/pipeline.ts`: build-time compiler. It validates content, runs `solution.ts` (and `brute.ts` when present) to compute and cross-check expected outputs, renders markdown with Shiki, and writes `src/generated/*.json`, which route loaders read.
 - `src/routes/`: TanStack Start file routes. Problem, pattern, article and list pages are prerendered at build time (304 pages). `/admin`, `/account` and `/mock/session` render on demand.
-- `src/server.ts`: the Worker entry. It runs before static assets (`run_worker_first`), redirects anyone without a session to `/login`, then serves the prerendered page or hands off to TanStack Start. The build-time prerenderer gets through with a one-off token that only the local build Worker has.
-- `src/server/fns.ts`: server functions for sign-in, progress sync and user management. Every data function runs behind the `authed` or `adminOnly` middleware. Passwords are PBKDF2-SHA256; sessions are random tokens stored hashed with a 30-day HttpOnly cookie.
+- `src/server.ts`: the Worker entry. It runs before pages but not before hashed assets, icons or the service worker (`run_worker_first` patterns), handles `/auth/github`, redirects anyone without a session to `/login`, then serves the prerendered page or hands off to TanStack Start. The build-time prerenderer gets through with a one-off token that only the local build Worker has.
+- `src/server/github.ts`: GitHub OAuth (state + PKCE, no scopes). The GitHub token is used once to read the profile and then revoked. Sessions are random tokens stored hashed with a 30-day HttpOnly cookie; a readable `pb_me` cookie tells the page who is signed in, so it never has to ask.
+- `src/server/fns.ts`: server functions for progress sync and user management, behind `signedIn`, `authed` (approved accounts only) or `adminOnly`.
 - `src/lib/sync.ts`: the browser stores (`localStorage`) register with the sync layer; each write queues a row that is pushed to D1 in batches, and sign-in pulls the server copy. Signing out clears the local cache.
 - `scripts/pwa/`: the service worker template and `build-sw.ts`, which writes `dist/client/sw.js` with the precache list after `vite build`. `src/lib/network.ts`, `src/lib/pwa.ts` and `src/lib/offline.ts` hold the client side.
 - `src/dsa/harness.ts` and `src/dsa/runner.worker.ts`: the shared DSA runtime and the per-run Web Worker with a 4-second limit per case.

@@ -15,7 +15,7 @@ export const NEEDS_CONNECTION: { label: string; note: string }[] = [
   { label: 'Progress sync', note: 'Saved on this device and synced when you reconnect' },
   { label: 'XP, streaks and stats', note: 'Shows the last numbers fetched' },
   { label: 'React sandboxes', note: 'Hook questions and React mode use CodeSandbox' },
-  { label: 'Account, sign-in and sign-out', note: 'Password and daily-goal changes too' },
+  { label: 'Sign-in, sign-out and daily goal', note: 'Need the server' },
   { label: 'Managing users', note: 'Admin only' },
 ]
 

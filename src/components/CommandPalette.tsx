@@ -25,7 +25,7 @@ function buildIndex(): Item[] {
     { id: 'p:mock', title: 'Start a DSA mock interview', kind: 'Page', detail: 'Timed, no hints', to: '/mock', haystack: 'mock interview timer dsa' },
     { id: 'p:primitives', title: 'Primitives refresher', kind: 'Page', detail: 'Frontend', to: '/frontend/primitives', haystack: 'primitives react vanilla' },
     { id: 'p:phone', title: 'Phone screen (45 min)', kind: 'Page', detail: 'Frontend mock', to: '/frontend/mock', haystack: 'phone screen mock frontend js round' },
-    { id: 'p:account', title: 'Account and daily goal', kind: 'Page', detail: 'Settings', to: '/account', haystack: 'account password goal settings' },
+    { id: 'p:account', title: 'Account and daily goal', kind: 'Page', detail: 'Settings', to: '/account', haystack: 'account github goal settings badges' },
   ]
   for (const [id, l] of Object.entries(LISTS)) items.push({ id: `l:${id}`, title: l.title, kind: 'List', detail: SECTION_HUB[l.section].label, to: l.route, haystack: `${l.title} list all`.toLowerCase() })
   for (const p of manifest.patterns) {

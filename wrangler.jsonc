@@ -5,14 +5,19 @@
   "compatibility_date": "2026-11-16",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Set at build time (vite.config.ts) for the local prerender Worker only.
-  "vars": { "PRERENDER_TOKEN": "" },
-  // Every request goes through src/server.ts first so prerendered pages are
-  // only served to signed-in users. The Worker then serves static assets
-  // itself via the ASSETS binding, or falls back to server rendering.
+  // PRERENDER_TOKEN is set at build time (vite.config.ts) for the local
+  // prerender Worker only. SUPER_ADMIN_GITHUB_ID is the GitHub numeric user id
+  // of the one account that manages admins (github.com/Kalyan-Koppula).
+  // GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are secrets (`wrangler secret
+  // put`; .dev.vars locally) from the "Sign in with GitHub" OAuth App.
+  "vars": { "PRERENDER_TOKEN": "", "SUPER_ADMIN_GITHUB_ID": "82459423" },
+  // Pages and server functions go through src/server.ts first so pages are
+  // only served to signed-in users. Hashed build assets, icons and the
+  // service worker are public and skip the Worker: that keeps a fresh offline
+  // install (~800 files) from spending Worker requests.
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": true
+    "run_worker_first": ["/*", "!/assets/*", "!/icons/*", "!/favicon.svg", "!/icons.svg", "!/sw.js", "!/manifest.webmanifest"]
   },
   "d1_databases": [
     {

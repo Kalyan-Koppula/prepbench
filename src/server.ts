@@ -1,8 +1,11 @@
-// Cloudflare Worker entry. Runs before static assets (run_worker_first) so the
-// prerendered pages are gated behind a session, then serves assets itself or
-// hands the request to TanStack Start for server rendering and server functions.
+// Cloudflare Worker entry. Static assets (/assets, /icons, ...) are served by
+// Cloudflare directly (see run_worker_first in wrangler.jsonc) and never reach
+// this code. Everything else comes through here first so pages are gated
+// behind a session; then the Worker serves the prerendered page or hands the
+// request to TanStack Start for server rendering and server functions.
 import handler from '@tanstack/react-start/server-entry'
-import { parseCookie, SESSION_COOKIE, userForToken } from './server/auth'
+import { decodeProfile, encodeProfile, parseCookie, PROFILE_COOKIE, profileCookieHeader, SESSION_COOKIE, sessionCookieHeader, userForToken, type SessionUser } from './server/auth'
+import { handleGitHubAuth } from './server/github'
 
 const PUBLIC_PREFIXES = ['/assets/', '/.well-known/', '/icons/']
 // sw.js and the web manifest must load without a session: the browser fetches
@@ -14,8 +17,24 @@ function isNavigation(request: Request) {
   return request.headers.get('sec-fetch-mode') === 'navigate' || (request.headers.get('accept') ?? '').includes('text/html')
 }
 
+function redirect(location: string, cookies: string[] = []) {
+  const headers = new Headers({ Location: location })
+  for (const c of cookies) headers.append('Set-Cookie', c)
+  return new Response(null, { status: 302, headers })
+}
+
+// Keeps the readable profile cookie in step with the account, so the page
+// knows who is signed in (and whether they're approved) without a server call.
+function withProfile(res: Response, request: Request, user: SessionUser) {
+  const current = parseCookie(request.headers.get('cookie'), PROFILE_COOKIE)
+  if (current === encodeProfile(user)) return res
+  const out = new Response(res.body, res)
+  out.headers.append('Set-Cookie', profileCookieHeader(user))
+  return out
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
 
@@ -28,26 +47,34 @@ export default {
       return env.ASSETS.fetch(request)
     }
 
+    const auth = await handleGitHubAuth(request, env, ctx)
+    if (auth) return auth
+
     // Server functions authenticate themselves (see src/server/fns.ts).
     if (path.startsWith('/_serverFn/')) {
       return handler.fetch(request)
     }
 
-    const user = await userForToken(env.DB, parseCookie(request.headers.get('cookie'), SESSION_COOKIE))
+    const cookies = request.headers.get('cookie')
+    const user = await userForToken(env.DB, parseCookie(cookies, SESSION_COOKIE), env.SUPER_ADMIN_GITHUB_ID)
 
     if (!user && !PUBLIC_PAGES.has(path)) {
       if (!isNavigation(request)) return new Response('Sign in required', { status: 401 })
       const next = path === '/' ? '' : `?next=${encodeURIComponent(path + url.search)}`
-      return Response.redirect(`${url.origin}/login${next}`, 302)
+      // A stale profile cookie (session expired, blocked) goes too.
+      const clear = decodeProfile(parseCookie(cookies, PROFILE_COOKIE)) ? [profileCookieHeader(null), sessionCookieHeader(null)] : []
+      return redirect(`${url.origin}/login${next}`, clear)
     }
     if (user && PUBLIC_PAGES.has(path)) {
-      return Response.redirect(`${url.origin}/`, 302)
+      return redirect(`${url.origin}/`)
     }
 
+    let res: Response | undefined
     if (request.method === 'GET' || request.method === 'HEAD') {
       const asset = await env.ASSETS.fetch(request)
-      if (asset.status !== 404) return asset
+      if (asset.status !== 404) res = asset
     }
-    return handler.fetch(request)
+    res ??= await handler.fetch(request)
+    return user && isNavigation(request) ? withProfile(res, request, user) : res
   },
 } satisfies ExportedHandler<Env>

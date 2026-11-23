@@ -27,6 +27,10 @@ dist-ssr
 src/generated
 .wrangler
 .dev.vars*
+# Local Worker secrets (GITHUB_CLIENT_ID/SECRET). Not .dev.vars: that file
+# stops the build from passing PRERENDER_TOKEN through process.env.
+.env
+.env.*
 
 # TanStack Start
 src/routeTree.gen.ts

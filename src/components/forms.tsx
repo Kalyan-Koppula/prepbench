@@ -1,5 +1,4 @@
-import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
-import { cx } from './ui'
+import { useEffect, type ReactNode, type RefObject } from 'react'
 
 // Field validation that waits for the user: errors show via :user-invalid (after
 // the field was changed and left, or after a submit attempt), never while typing.
@@ -76,26 +75,5 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
       <span aria-hidden>⚠ </span>
       {children}
     </p>
-  )
-}
-
-/** A password input with a Show/Hide toggle. */
-export function PasswordInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  const [shown, setShown] = useState(false)
-  const toggleId = useId()
-  return (
-    <span className="relative block">
-      <input {...props} type={shown ? 'text' : 'password'} spellCheck={false} className={cx(className, 'pr-16')} />
-      <button
-        type="button"
-        id={toggleId}
-        onClick={() => setShown((s) => !s)}
-        aria-pressed={shown}
-        className="absolute inset-y-0 right-0 my-auto mr-1 h-8 rounded px-2 text-xs font-medium text-graphite hover:bg-sunken"
-      >
-        {shown ? 'Hide' : 'Show'}
-        <span className="sr-only"> password</span>
-      </button>
-    </span>
   )
 }

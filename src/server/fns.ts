@@ -1,12 +1,14 @@
-// Server functions: the only way the browser talks to D1. Every function that
-// touches user data runs behind `authed` or `adminOnly`.
+// Server functions: the only way the browser talks to D1. Sign-in itself is
+// plain Worker routes (src/server/github.ts). Tiers:
+//   signedIn  any session (pending or approved)
+//   authed    approved accounts: the only ones that store anything
+//   adminOnly admins and the super admin
 import { createMiddleware, createServerFn } from '@tanstack/react-start'
-import { deleteCookie, getCookie, getRequestHeader, setCookie } from '@tanstack/react-start/server'
+import { deleteCookie, getCookie } from '@tanstack/react-start/server'
 import { env } from 'cloudflare:workers'
-import { SESSION_COOKIE, SESSION_DAYS, sessionCookieOptions, userForToken, type Role, type SessionUser, type UserRow } from './auth'
-import { hashPassword, randomToken, sha256Hex, validatePassword, verifyPassword } from './password'
+import { PROFILE_COOKIE, SESSION_COOKIE, userForToken, type Role, type SessionUser, type Status } from './auth'
+import { sha256Hex } from './tokens'
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mock', 'quiz', 'exercise', 'fe', 'review', 'notes'])
 const MAX_ROW_BYTES = 200_000
 
@@ -18,70 +20,39 @@ class HttpError extends Error {
   }
 }
 
-export const authed = createMiddleware({ type: 'function' }).server(async ({ next }) => {
-  const user = await userForToken(env.DB, getCookie(SESSION_COOKIE))
+const currentUser = () => userForToken(env.DB, getCookie(SESSION_COOKIE), env.SUPER_ADMIN_GITHUB_ID)
+
+export const signedIn = createMiddleware({ type: 'function' }).server(async ({ next }) => {
+  const user = await currentUser()
   if (!user) throw new HttpError(401, 'Sign in required')
   return next({ context: { user } })
 })
 
-const adminOnly = createMiddleware({ type: 'function' })
-  .middleware([authed])
+export const authed = createMiddleware({ type: 'function' })
+  .middleware([signedIn])
   .server(async ({ next, context }) => {
-    if (context.user.role !== 'admin') throw new HttpError(403, 'Admins only')
+    if (context.user.status !== 'active') throw new HttpError(403, 'Waiting for approval')
     return next()
   })
 
-async function createSession(userId: string) {
-  const token = randomToken()
-  const now = Date.now()
-  await env.DB.prepare('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
-    .bind(await sha256Hex(token), userId, now, now + SESSION_DAYS * 86_400_000, (getRequestHeader('user-agent') ?? '').slice(0, 200))
-    .run()
-  setCookie(SESSION_COOKIE, token, sessionCookieOptions())
-}
-
-// ---------- Auth ----------
-
-export const getMe = createServerFn({ method: 'GET' }).handler(async (): Promise<SessionUser | null> => {
-  return userForToken(env.DB, getCookie(SESSION_COOKIE))
-})
-
-export const login = createServerFn({ method: 'POST' })
-  .validator((d: { email: string; password: string }) => ({ email: String(d.email).trim(), password: String(d.password) }))
-  .handler(async ({ data }): Promise<{ ok: true; user: SessionUser } | { ok: false; error: string }> => {
-    const row = await env.DB.prepare('SELECT id, email, name, role, disabled, password_hash FROM users WHERE email = ?')
-      .bind(data.email)
-      .first<UserRow & { password_hash: string }>()
-    // Always run the hash so a missing account takes as long as a wrong password.
-    const ok = await verifyPassword(data.password, row?.password_hash ?? 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')
-    if (!row || !ok) return { ok: false, error: 'Wrong email or password.' }
-    if (row.disabled) return { ok: false, error: 'This account is disabled.' }
-    await createSession(row.id)
-    await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(Date.now(), row.id).run()
-    return { ok: true, user: { id: row.id, email: row.email, name: row.name, role: row.role } }
+const adminOnly = createMiddleware({ type: 'function' })
+  .middleware([authed])
+  .server(async ({ next, context }) => {
+    if (context.user.role !== 'admin' && context.user.role !== 'superadmin') throw new HttpError(403, 'Admins only')
+    return next()
   })
+
+// ---------- Session ----------
+
+export const getMe = createServerFn({ method: 'GET' }).handler(async (): Promise<SessionUser | null> => currentUser())
 
 export const logout = createServerFn({ method: 'POST' }).handler(async () => {
   const token = getCookie(SESSION_COOKIE)
   if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha256Hex(token)).run()
   deleteCookie(SESSION_COOKIE, { path: '/' })
+  deleteCookie(PROFILE_COOKIE, { path: '/' })
   return { ok: true }
 })
-
-export const changePassword = createServerFn({ method: 'POST' })
-  .middleware([authed])
-  .validator((d: { current: string; next: string }) => ({ current: String(d.current), next: String(d.next) }))
-  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
-    const row = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(context.user.id).first<{ password_hash: string }>()
-    if (!row || !(await verifyPassword(data.current, row.password_hash))) return { ok: false, error: 'Current password is wrong.' }
-    const problem = validatePassword(data.next)
-    if (problem) return { ok: false, error: problem }
-    await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(data.next), context.user.id).run()
-    // Sign out every other device.
-    const token = getCookie(SESSION_COOKIE)!
-    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').bind(context.user.id, await sha256Hex(token)).run()
-    return { ok: true }
-  })
 
 // ---------- Progress ----------
 
@@ -137,100 +108,118 @@ export const deleteProgress = createServerFn({ method: 'POST' })
   })
 
 // ---------- Admin ----------
+// Admins approve, block and delete regular users. Only the super admin
+// (SUPER_ADMIN_GITHUB_ID) changes roles or acts on other admins, and nobody
+// can act on the super admin.
 
 export interface AdminUser {
   id: string
-  email: string
+  login: string
   name: string
+  avatarUrl: string | null
   role: Role
-  disabled: boolean
-  created_at: number
-  last_login_at: number | null
+  status: Status
+  createdAt: number
+  lastLoginAt: number | null
+  approvedBy: string | null
   solved: number
 }
+
+interface UserRecord {
+  id: string
+  github_id: number | null
+  login: string | null
+  name: string
+  avatar_url: string | null
+  role: 'admin' | 'user'
+  status: Status
+  created_at: number
+  last_login_at: number | null
+  approved_by_login: string | null
+  solved: number
+}
+
+const isSuperRow = (r: { github_id: number | null }) => r.github_id !== null && String(r.github_id) === (env.SUPER_ADMIN_GITHUB_ID ?? '').trim()
 
 export const listUsers = createServerFn({ method: 'GET' })
   .middleware([adminOnly])
   .handler(async (): Promise<AdminUser[]> => {
     const { results } = await env.DB.prepare(
-      `SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at, u.last_login_at,
+      `SELECT u.id, u.github_id, u.login, u.name, u.avatar_url, u.role, u.status, u.created_at, u.last_login_at,
+              a.login AS approved_by_login,
               (SELECT COUNT(*) FROM progress p WHERE p.user_id = u.id AND p.kind = 'dsa' AND p.data LIKE '%"status":"solved"%') AS solved
-       FROM users u ORDER BY u.created_at`,
-    ).all<Omit<AdminUser, 'disabled'> & { disabled: number }>()
-    return results.map((r) => ({ ...r, disabled: !!r.disabled }))
+       FROM users u LEFT JOIN users a ON a.id = u.approved_by
+       WHERE u.github_id IS NOT NULL
+       ORDER BY CASE u.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, u.created_at DESC`,
+    ).all<UserRecord>()
+    return results.map((r) => ({
+      id: r.id,
+      login: r.login ?? '',
+      name: r.name,
+      avatarUrl: r.avatar_url,
+      role: isSuperRow(r) ? 'superadmin' : r.role,
+      status: isSuperRow(r) ? 'active' : r.status,
+      createdAt: r.created_at,
+      lastLoginAt: r.last_login_at,
+      approvedBy: r.approved_by_login,
+      solved: r.solved,
+    }))
   })
 
-export const createUser = createServerFn({ method: 'POST' })
+type Result = { ok: true } | { ok: false; error: string }
+
+// Loads the target and checks the actor may manage it at all.
+async function manageable(actor: SessionUser, id: string): Promise<{ target: UserRecord } | { error: string }> {
+  const target = await env.DB.prepare('SELECT id, github_id, login, name, role, status FROM users WHERE id = ?').bind(id).first<UserRecord>()
+  if (!target) return { error: 'No such user.' }
+  if (target.id === actor.id) return { error: "You can't change your own account here." }
+  if (isSuperRow(target)) return { error: 'The super admin can only be changed in the Worker settings.' }
+  if (target.role === 'admin' && actor.role !== 'superadmin') return { error: 'Only the super admin can manage admins.' }
+  return { target }
+}
+
+export const setUserStatus = createServerFn({ method: 'POST' })
   .middleware([adminOnly])
-  .validator((d: { email: string; name: string; password: string; role: Role }) => ({
-    email: String(d.email).trim(),
-    name: String(d.name).trim(),
-    password: String(d.password),
-    role: d.role === 'admin' ? 'admin' : ('user' as Role),
-  }))
-  .handler(async ({ data }): Promise<{ ok: boolean; error?: string }> => {
-    if (!EMAIL_RE.test(data.email)) return { ok: false, error: 'Enter a valid email address.' }
-    if (!data.name) return { ok: false, error: 'Enter a name.' }
-    const problem = validatePassword(data.password)
-    if (problem) return { ok: false, error: problem }
-    const exists = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(data.email).first()
-    if (exists) return { ok: false, error: 'That email already has an account.' }
-    await env.DB.prepare('INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(crypto.randomUUID(), data.email, data.name, await hashPassword(data.password), data.role, Date.now())
-      .run()
+  .validator((d: { id: string; status: Status }) => {
+    if (!['pending', 'active', 'blocked'].includes(d.status)) throw new HttpError(400, 'Bad status')
+    return { id: String(d.id), status: d.status }
+  })
+  .handler(async ({ data, context }): Promise<Result> => {
+    const m = await manageable(context.user, data.id)
+    if ('error' in m) return { ok: false, error: m.error }
+    const now = Date.now()
+    if (data.status === 'active') {
+      await env.DB.prepare('UPDATE users SET status = ?, approved_by = ?, approved_at = ? WHERE id = ?').bind('active', context.user.id, now, data.id).run()
+    } else {
+      // Blocked or back to pending: they lose their admin role, and a block
+      // signs them out everywhere.
+      await env.DB.batch([
+        env.DB.prepare("UPDATE users SET status = ?, role = 'user' WHERE id = ?").bind(data.status, data.id),
+        ...(data.status === 'blocked' ? [env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(data.id)] : []),
+      ])
+    }
     return { ok: true }
   })
 
-export const updateUser = createServerFn({ method: 'POST' })
+export const setUserRole = createServerFn({ method: 'POST' })
   .middleware([adminOnly])
-  .validator((d: { id: string; name?: string; role?: Role; disabled?: boolean; password?: string }) => d)
-  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
-    const target = await env.DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(data.id).first<{ id: string; role: Role }>()
-    if (!target) return { ok: false, error: 'No such user.' }
-    const self = target.id === context.user.id
-    if (self && (data.disabled || (data.role && data.role !== 'admin'))) return { ok: false, error: "You can't disable or demote your own account." }
-    if (target.role === 'admin' && (data.disabled || data.role === 'user')) {
-      const { count } = (await env.DB.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND disabled = 0").first<{ count: number }>())!
-      if (count <= 1) return { ok: false, error: 'Keep at least one active admin.' }
-    }
-    const sets: string[] = []
-    const values: unknown[] = []
-    if (data.name !== undefined) {
-      if (!data.name.trim()) return { ok: false, error: 'Enter a name.' }
-      sets.push('name = ?')
-      values.push(data.name.trim())
-    }
-    if (data.role !== undefined) {
-      sets.push('role = ?')
-      values.push(data.role === 'admin' ? 'admin' : 'user')
-    }
-    if (data.disabled !== undefined) {
-      sets.push('disabled = ?')
-      values.push(data.disabled ? 1 : 0)
-    }
-    if (data.password !== undefined) {
-      const problem = validatePassword(data.password)
-      if (problem) return { ok: false, error: problem }
-      sets.push('password_hash = ?')
-      values.push(await hashPassword(data.password))
-    }
-    if (!sets.length) return { ok: true }
-    await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...values, data.id).run()
-    if (data.disabled || data.password !== undefined) {
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(data.id).run()
-    }
+  .validator((d: { id: string; role: 'admin' | 'user' }) => ({ id: String(d.id), role: d.role === 'admin' ? ('admin' as const) : ('user' as const) }))
+  .handler(async ({ data, context }): Promise<Result> => {
+    if (context.user.role !== 'superadmin') return { ok: false, error: 'Only the super admin can change roles.' }
+    const m = await manageable(context.user, data.id)
+    if ('error' in m) return { ok: false, error: m.error }
+    if (data.role === 'admin' && m.target.status !== 'active') return { ok: false, error: 'Approve the account before making it an admin.' }
+    await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(data.role, data.id).run()
     return { ok: true }
   })
 
 export const deleteUser = createServerFn({ method: 'POST' })
   .middleware([adminOnly])
-  .validator((d: { id: string }) => d)
-  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
-    if (data.id === context.user.id) return { ok: false, error: "You can't delete your own account." }
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(data.id),
-      env.DB.prepare('DELETE FROM progress WHERE user_id = ?').bind(data.id),
-      env.DB.prepare('DELETE FROM users WHERE id = ?').bind(data.id),
-    ])
+  .validator((d: { id: string }) => ({ id: String(d.id) }))
+  .handler(async ({ data, context }): Promise<Result> => {
+    const m = await manageable(context.user, data.id)
+    if ('error' in m) return { ok: false, error: m.error }
+    // Sessions, progress, events and settings cascade from users.
+    await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(data.id).run()
     return { ok: true }
   })

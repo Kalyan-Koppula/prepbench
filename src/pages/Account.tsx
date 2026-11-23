@@ -1,10 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import Backup from '../components/Backup'
-import { FieldError, fieldClass, PasswordInput, useUserInvalid } from '../components/forms'
-import { Button } from '../components/ui'
 import { useOnline } from '../lib/network'
 import { useSession } from '../lib/session'
-import { changePassword } from '../server/fns'
 import { setDailyGoal } from '../server/gamification'
 import { BadgeGrid, LevelMeter, useBadges } from '../items/gamify'
 import { refreshStats, useStats } from '../lib/events'
@@ -13,6 +10,7 @@ import { DEFAULT_DAILY_GOAL } from '../lib/xp'
 function DailyGoal() {
   const stats = useStats()
   const online = useOnline()
+  const { approved } = useSession()
   const [saving, setSaving] = useState(false)
   const goal = stats?.goal ?? DEFAULT_DAILY_GOAL
   const save = async (g: number) => {
@@ -35,7 +33,7 @@ function DailyGoal() {
             type="button"
             role="radio"
             aria-checked={goal === g}
-            disabled={saving || !stats || !online}
+            disabled={saving || !stats || !online || !approved}
             onClick={() => save(g)}
             className={`h-9 min-w-9 rounded-md border px-2 text-sm tabular-nums disabled:cursor-not-allowed disabled:opacity-50 ${goal === g ? 'border-accent bg-accent-soft font-semibold' : 'border-rule bg-raised hover:border-rule-strong'}`}
           >
@@ -48,48 +46,43 @@ function DailyGoal() {
   )
 }
 
+const ROLE_LABEL = { superadmin: 'Super admin', admin: 'Admin', user: 'Member' } as const
+
 export default function Account() {
-  const { user } = useSession()
+  const { user, approved } = useSession()
   const online = useOnline()
   const stats = useStats()
   const badges = useBadges(stats)
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const formRef = useRef<HTMLFormElement>(null)
-  useUserInvalid(formRef)
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    try {
-      const r = await changePassword({ data: { current, next } })
-      setMessage(r.ok ? { ok: true, text: 'Password changed. Other devices were signed out.' } : { ok: false, text: r.error ?? 'Something went wrong.' })
-      if (r.ok) {
-        setCurrent('')
-        setNext('')
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20">
-      <header className="pt-10 pb-8">
-        <h1 className="text-3xl font-extrabold tracking-tight">Account</h1>
-        {user && (
-          <p className="mt-1 text-graphite">
-            {user.name} · {user.email} · {user.role}
-          </p>
-        )}
+      <header className="flex items-center gap-4 pt-10 pb-8">
+        {user?.avatarUrl && <img src={user.avatarUrl} alt="" className="size-14 rounded-full border border-rule" />}
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Account</h1>
+          {user && (
+            <p className="mt-1 text-graphite">
+              {user.name} ·{' '}
+              <a href={`https://github.com/${user.login}`} target="_blank" rel="noreferrer" className="hover:text-accent">
+                @{user.login}
+              </a>{' '}
+              · {ROLE_LABEL[user.role]}
+            </p>
+          )}
+        </div>
       </header>
 
+      {user && !approved && (
+        <div className="mb-8 rounded-md border border-mark bg-mark/15 px-4 py-3 text-sm" role="status">
+          <p className="font-semibold">Waiting for approval</p>
+          <p className="mt-1 text-graphite">
+            Everything works, but your progress, XP and notes stay in this browser until an admin approves your account. Once approved, it's all uploaded the next time you open PrepBench.
+          </p>
+        </div>
+      )}
       {!online && (
         <p className="mb-8 rounded-md border border-dashed border-rule bg-sunken px-4 py-3 text-sm text-graphite" role="status">
-          You're offline. The daily goal and password can't be changed until you reconnect; level and badges show the last numbers fetched. Export and import still work.
+          You're offline. The daily goal can't be changed until you reconnect; level and badges show the last numbers fetched. Export and import still work.
         </p>
       )}
 
@@ -110,43 +103,13 @@ export default function Account() {
         <BadgeGrid badges={badges} />
       </section>
 
-      <div className="grid gap-12 md:grid-cols-2">
-        <form ref={formRef} onSubmit={submit}>
-          <fieldset disabled={!online} className="disabled:opacity-60">
-          <h2 className="font-semibold">Change password</h2>
-          <input type="text" name="username" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
-          <label className="mt-3 block text-sm">
-            <span className="text-graphite">Current password</span>
-            <span className="mt-1 block">
-              <PasswordInput id="current-password" name="current-password" autoComplete="current-password" required data-error="current-error" value={current} onChange={(e) => setCurrent(e.target.value)} className={fieldClass} />
-            </span>
-            <FieldError id="current-error">Enter your current password.</FieldError>
-          </label>
-          <label className="mt-3 block text-sm">
-            <span className="text-graphite">New password</span>
-            <span id="new-hint" className="block text-xs text-faint">At least 10 characters. Your browser can suggest a strong one.</span>
-            <span className="mt-1 block">
-              <PasswordInput id="new-password" name="new-password" autoComplete="new-password" enterKeyHint="done" required minLength={10} aria-describedby="new-hint" data-error="new-error" value={next} onChange={(e) => setNext(e.target.value)} className={fieldClass} />
-            </span>
-            <FieldError id="new-error">Use at least 10 characters.</FieldError>
-          </label>
-          {message && (
-            <p className={`mt-3 text-sm ${message.ok ? 'text-pass' : 'text-fail'}`} role="status">
-              {message.text}
-            </p>
-          )}
-          <Button type="submit" variant="primary" className="mt-4" disabled={busy}>
-            Change password
-          </Button>
-          </fieldset>
-        </form>
-
-        <div>
-          <Backup />
-          <p className="mt-4 text-sm text-graphite">
-            Progress is saved to your account as you work, and cached in this browser so pages stay fast. Export is only needed for a copy of your own.
-          </p>
-        </div>
+      <div className="max-w-md">
+        <Backup />
+        <p className="mt-4 text-sm text-graphite">
+          {approved
+            ? 'Progress is saved to your account as you work, and cached in this browser so pages stay fast. Export is only needed for a copy of your own.'
+            : 'Until your account is approved, progress lives only in this browser. Export a copy if you want one.'}
+        </p>
       </div>
     </div>
   )

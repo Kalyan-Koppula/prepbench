@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { dueKeys } from '../items/nav'
 import { useReviews } from '../items/review'
 import { useSession } from '../lib/session'
+import { isAdmin } from '../server/auth'
 import { useComboKeys } from '../lib/keys'
 import { useOnline } from '../lib/network'
 import { startPwa, takeOfflinePath } from '../lib/pwa'
@@ -145,7 +146,7 @@ function UserMenu() {
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   if (loading || !user) return null
-  const initial = (user.name || user.email).charAt(0).toUpperCase()
+  const initial = (user.name || user.login).charAt(0).toUpperCase()
   const close = () => panel.current?.hidePopover()
   // A disclosure, not an ARIA menu: a short list users Tab through. popover="auto"
   // gives light dismiss, Esc and focus return; anchor positioning places it.
@@ -156,9 +157,9 @@ function UserMenu() {
         popoverTarget="user-menu"
         aria-expanded={open}
         aria-label={`Account menu for ${user.name}`}
-        className="pb-anchor-user grid size-8 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent hover:brightness-95"
+        className="pb-anchor-user grid size-8 place-items-center overflow-hidden rounded-full bg-accent-soft text-sm font-semibold text-accent hover:brightness-95"
       >
-        {initial}
+        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="size-8" /> : initial}
       </button>
       <div
         id="user-menu"
@@ -169,12 +170,12 @@ function UserMenu() {
       >
         <div className="border-b border-rule px-3 py-2">
           <div className="truncate font-medium">{user.name}</div>
-          <div className="truncate text-xs text-graphite">{user.email}</div>
+          <div className="truncate text-xs text-graphite">@{user.login}</div>
         </div>
         <Link to="/account" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
           Account
         </Link>
-        {user.role === 'admin' && (
+        {isAdmin(user) && (
           <Link to="/admin" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
             Manage users
           </Link>
@@ -234,7 +235,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
                   Account
                 </Link>
               </li>
-              {user.role === 'admin' && (
+              {isAdmin(user) && (
                 <li>
                   <Link to="/admin" onClick={onClose} className="block py-3 text-base text-graphite">
                     Manage users
@@ -256,6 +257,20 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
         </ul>
       </nav>
     </Modal>
+  )
+}
+
+// Pending accounts can use everything; this says why nothing is saved yet.
+function PendingBanner() {
+  const { user, approved } = useSession()
+  if (!user || approved) return null
+  return (
+    <div className="shrink-0 border-b border-rule bg-mark/15 px-4 py-1.5 text-center text-[13px] text-ink" role="status">
+      Your account is waiting for an admin's approval. Everything works; progress stays in this browser until then.{' '}
+      <Link to="/account" className="font-semibold underline underline-offset-2">
+        Details
+      </Link>
+    </div>
   )
 }
 
@@ -359,6 +374,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <PendingBanner />
       <main id="main" className={cx('flex-1', fullBleed && 'min-h-0')}>
         {children}
       </main>

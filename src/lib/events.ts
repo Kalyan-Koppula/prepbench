@@ -22,6 +22,14 @@ let memoryQueue: ClientEvent[] = []
 let storageOk = true
 let timer: ReturnType<typeof setTimeout> | undefined
 let flushing = false
+// Only approved accounts talk to the server. Pending ones still queue events
+// locally, so the work counts once an admin approves them.
+let serverEnabled = false
+
+export function setEventsServerEnabled(on: boolean) {
+  serverEnabled = on
+  if (on) schedule(0)
+}
 
 // ---------- Dates ----------
 
@@ -85,7 +93,7 @@ function schedule(ms: number) {
 }
 
 async function flush() {
-  if (flushing) return
+  if (flushing || !serverEnabled) return
   const batch = readQueue().slice(0, BATCH)
   if (!batch.length) return
   flushing = true
@@ -136,7 +144,7 @@ function isAuthError(err: unknown) {
 }
 
 export function refreshStats(): Promise<Stats | null> {
-  if (!isBrowser) return Promise.resolve(null)
+  if (!isBrowser || !serverEnabled) return Promise.resolve(null)
   // A refresh asked for mid-fetch may have missed new events; run once more.
   if (inflight) {
     again = true

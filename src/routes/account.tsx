@@ -1,19 +1,9 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { isNetworkError, isOnline } from '../lib/network'
+import { createFileRoute } from '@tanstack/react-router'
 import Account from '../pages/Account'
-import { getMe } from '../server/fns'
 
+// The Worker gate already requires a session; the page reads who it is from
+// the profile cookie, so opening it costs no server call.
 export const Route = createFileRoute('/account')({
-  beforeLoad: async () => {
-    // Offline the page still opens (export, import, last stats) with its
-    // server-backed controls disabled.
-    if (!isOnline()) return
-    const user = await getMe().catch((err) => {
-      if (isNetworkError(err)) return undefined
-      throw err
-    })
-    if (user === null) throw redirect({ to: '/login', search: { next: '/account' } })
-  },
   head: () => ({ meta: [{ title: 'Account · PrepBench' }] }),
   component: Account,
 })

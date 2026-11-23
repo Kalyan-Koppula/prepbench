@@ -9,7 +9,7 @@ import { contentPlugin } from './scripts/content/vite-plugin.ts'
 
 // Pages that need a signed-in user or client-only state are rendered on
 // demand; everything else is prerendered to static HTML at build time.
-const DYNAMIC_PAGES = ['/admin', '/account', '/mock/session']
+const DYNAMIC_PAGES = ['/admin', '/account', '/mock/session', '/auth']
 
 // Item links carry list context in the query (?from=list:js), which the
 // crawler skips, so every item page is seeded explicitly from the manifest
