@@ -90,7 +90,8 @@ function FolderView({ folder, current, unsaved, onNew }: { folder: Folder; curre
   )
 }
 
-function Title({ noteKey }: { noteKey: string }) {
+// The note's name as the document's first line; click to rename or move it.
+function InlineTitle({ noteKey }: { noteKey: string }) {
   const navigate = useNavigate()
   const online = useOnline()
   const [editing, setEditing] = useState(false)
@@ -100,14 +101,11 @@ function Title({ noteKey }: { noteKey: string }) {
   if (!isFreeNote(noteKey)) {
     const item = getItem(noteKey)
     return (
-      <div className="min-w-0">
-        <h1 className="truncate text-xl font-bold tracking-tight">{noteTitle(noteKey)}</h1>
-        <p className="text-sm text-graphite">
-          {item ? KIND_LABEL[item.kind] : 'Item'} note ·{' '}
-          <a href={noteHref(noteKey)} className="text-accent hover:underline">
-            Open {item ? 'the problem' : 'item'} →
-          </a>
-        </p>
+      <div className="mb-6">
+        <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight">{noteTitle(noteKey)}</h1>
+        <a href={noteHref(noteKey)} className="mt-1 inline-block text-sm text-accent hover:underline">
+          {item ? `${KIND_LABEL[item.kind]} · open it →` : 'Open item →'}
+        </a>
       </div>
     )
   }
@@ -131,33 +129,91 @@ function Title({ noteKey }: { noteKey: string }) {
     }
   }
 
-  return (
-    <div className="min-w-0 flex-1">
-      {editing ? (
-        <input
-          autoFocus
-          value={name}
-          aria-label="Note name (use / for folders)"
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => void commit()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void commit()
-            if (e.key === 'Escape') {
-              setName(freeNoteName(noteKey))
-              setEditing(false)
-            }
-          }}
-          className="h-8 w-full rounded-md border border-accent bg-raised px-2 text-lg font-bold"
-        />
-      ) : (
-        <button type="button" onClick={() => setEditing(true)} disabled={!online} title="Rename or move (use / for folders)" className="max-w-full truncate text-left text-xl font-bold tracking-tight hover:text-accent">
-          {noteTitle(noteKey)}
-        </button>
-      )}
-      <p className="truncate text-sm text-graphite">notes/{freeNoteName(noteKey)}.md</p>
-    </div>
+  return editing ? (
+    <input
+      autoFocus
+      value={name}
+      aria-label="Note name (use / for folders)"
+      onChange={(e) => setName(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') void commit()
+        if (e.key === 'Escape') {
+          setName(freeNoteName(noteKey))
+          setEditing(false)
+        }
+      }}
+      className="mb-6 w-full border-0 border-b border-accent bg-transparent p-0 text-[2rem] leading-tight font-extrabold tracking-tight outline-none"
+    />
+  ) : (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      disabled={!online}
+      title="Rename or move (use / for folders)"
+      className="mb-6 block w-full truncate text-left text-[2rem] leading-tight font-extrabold tracking-tight"
+    >
+      {noteTitle(noteKey)}
+    </button>
   )
 }
+
+// Headings of a note, outside code fences.
+function outline(md: string) {
+  const out: { level: number; text: string }[] = []
+  let fence = false
+  for (const line of md.split('\n')) {
+    if (/^```/.test(line)) fence = !fence
+    const m = !fence && line.match(/^(#{1,4})\s+(.+)/)
+    if (m) out.push({ level: m[1].length, text: m[2].replace(/[*_`]/g, '').trim() })
+  }
+  return out
+}
+
+function SidePanel({ noteKey, text }: { noteKey: string; text: string }) {
+  const heads = outline(text)
+  const linked = backlinks(noteKey)
+  return (
+    <aside className="hidden w-64 shrink-0 overflow-y-auto border-l border-rule px-4 py-4 text-sm xl:block" aria-label="Note details">
+      <h2 className="text-xs font-semibold tracking-wide text-faint uppercase">Outline</h2>
+      {heads.length ? (
+        <ul className="mt-1.5 space-y-0.5">
+          {heads.map((h, i) => (
+            <li key={i} style={{ paddingLeft: `${(h.level - 1) * 0.75}rem` }}>
+              <button
+                type="button"
+                onClick={() => [...document.querySelectorAll('.pb-editor-doc h1, .pb-editor-doc h2, .pb-editor-doc h3, .pb-editor-doc h4')].find((el) => el.textContent?.trim() === h.text)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="truncate text-left text-graphite hover:text-accent"
+              >
+                {h.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1.5 text-faint">Headings show up here.</p>
+      )}
+      <h2 id="backlinks-h" className="mt-6 text-xs font-semibold tracking-wide text-faint uppercase">
+        Linked mentions{linked.length ? ` · ${linked.length}` : ''}
+      </h2>
+      {linked.length ? (
+        <ul className="mt-1.5 space-y-0.5">
+          {linked.map((k) => (
+            <li key={k}>
+              <Link to="/notes" search={{ n: k }} className="block truncate text-graphite hover:text-accent">
+                {noteTitle(k)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1.5 text-faint">No other note links here yet. Type [[ in a note to link.</p>
+      )}
+    </aside>
+  )
+}
+
+const ICON = 'grid size-7 place-items-center rounded text-graphite hover:bg-sunken hover:text-ink'
 
 export default function MyNotes({ selected }: { selected?: string }) {
   const navigate = useNavigate()
@@ -169,6 +225,8 @@ export default function MyNotes({ selected }: { selected?: string }) {
   const unsaved = useMemo(() => new Set(unsavedList), [unsavedList])
   const [query, setQuery] = useState('')
   const [syncing, setSyncing] = useState(false)
+  const [showFiles, setShowFiles] = useState(true)
+  const [showPanel, setShowPanel] = useState(true)
 
   useEffect(() => {
     if (!connected || !online) return
@@ -202,11 +260,13 @@ export default function MyNotes({ selected }: { selected?: string }) {
   }
 
   const current = selected && (keys.includes(selected) || getItem(selected) || isFreeNote(selected)) ? selected : undefined
-  const linked = current ? backlinks(current) : []
+  const text = current ? (local[current] ?? '') : ''
+  const words = text.trim() ? text.replace(/```[\s\S]*?```/g, ' ').split(/\s+/).filter((w) => /\w/.test(w)).length : 0
+  const crumbs = current && isFreeNote(current) ? freeNoteName(current).split('/').slice(0, -1) : current ? [getItem(current)?.section ?? 'item'] : []
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-72 shrink-0 flex-col border-r border-rule bg-paper">
+      <aside className={cx('w-72 shrink-0 flex-col border-r border-rule bg-sunken/40', showFiles ? 'flex' : 'hidden')}>
         <div className="flex items-center gap-2 border-b border-rule p-3">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" className="h-8 min-w-0 flex-1 rounded-md border border-rule bg-raised px-2 text-sm" />
           <Button size="sm" variant="primary" onClick={() => newNote()}>
@@ -255,57 +315,78 @@ export default function MyNotes({ selected }: { selected?: string }) {
         </nav>
       </aside>
 
-      <section className="min-w-0 flex-1 overflow-y-auto">
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-rule px-2 text-sm">
+          <button type="button" onClick={() => setShowFiles((v) => !v)} className={ICON} aria-pressed={showFiles} title={showFiles ? 'Hide file list' : 'Show file list'}>
+            <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <rect x="3" y="4" width="14" height="12" rx="1.5" />
+              <path d="M8 4v12" />
+            </svg>
+          </button>
+          {current && (
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 px-1 text-graphite">
+              {crumbs.map((c, i) => (
+                <span key={i} className="flex shrink-0 items-center gap-1">
+                  <span className="capitalize">{c}</span>
+                  <span className="text-faint">/</span>
+                </span>
+              ))}
+              <span className="truncate font-medium text-ink">{noteTitle(current)}</span>
+            </nav>
+          )}
+          {current && (
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {connected && conn && (
+                <a href={`https://github.com/${conn.owner}/${conn.repo}/blob/main/${notePath(current)}`} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-graphite hover:bg-sunken hover:text-ink">
+                  GitHub
+                </a>
+              )}
+              <button type="button" onClick={() => void remove(current)} className="rounded px-2 py-1 text-graphite hover:bg-sunken hover:text-fail">
+                Delete
+              </button>
+              <button type="button" onClick={() => setShowPanel((v) => !v)} className={cx(ICON, 'hidden xl:grid')} aria-pressed={showPanel} title={showPanel ? 'Hide outline and links' : 'Show outline and links'}>
+                <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                  <rect x="3" y="4" width="14" height="12" rx="1.5" />
+                  <path d="M12 4v12" />
+                </svg>
+              </button>
+            </div>
+          )}
+        </div>
+
         {!current ? (
-          <div className="mx-auto max-w-xl px-6 py-12">
-            <h1 className="text-3xl font-extrabold tracking-tight">Notes</h1>
-            <p className="mt-2 text-graphite">
-              Free-form notes in folders, plus the notes you write on problems. Type <code>[[</code> in a note to link another note or a problem. Edits stay in this browser until you press <b>Save</b>.
-            </p>
-            {!connected && !conn?.problem && (
-              <div className="mt-6">
-                <ConnectSteps />
-              </div>
-            )}
-            <Button variant="primary" className="mt-6" onClick={() => newNote()}>
-              New note
-            </Button>
+          <div className="grid flex-1 place-items-center overflow-y-auto p-6">
+            <div className="max-w-md text-center">
+              <h1 className="text-2xl font-extrabold tracking-tight">No note open</h1>
+              <p className="mt-2 text-graphite">
+                Pick a note on the left or start a new one. Type <code>[[</code> in a note to link another note or a problem. Edits stay in this browser until you press <b>Save</b>.
+              </p>
+              {!connected && !conn?.problem && (
+                <div className="mt-6 text-left">
+                  <ConnectSteps />
+                </div>
+              )}
+              <Button variant="primary" className="mt-6" onClick={() => newNote()}>
+                New note
+              </Button>
+            </div>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-6">
-            <header className="flex items-start gap-3">
-              <Title noteKey={current} />
-              <div className="flex shrink-0 items-center gap-3 pt-1 text-sm">
-                {connected && conn && (
-                  <a href={`https://github.com/${conn.owner}/${conn.repo}/blob/main/${notePath(current)}`} target="_blank" rel="noreferrer" className="text-graphite hover:text-accent">
-                    GitHub
-                  </a>
-                )}
-                <button type="button" onClick={() => void remove(current)} className="text-graphite hover:text-fail">
-                  Delete
-                </button>
+          <>
+            <div className="flex min-h-0 flex-1">
+              <div className="min-w-0 flex-1">
+                <NoteEditor key={current} noteKey={current} flush header={<InlineTitle noteKey={current} />} placeholder="Start writing. Type [[ to link a note or a problem." />
               </div>
-            </header>
-            <NoteEditor noteKey={current} className="min-h-[50vh]" />
-            <section aria-labelledby="backlinks-h" className="border-t border-rule pt-3">
-              <h2 id="backlinks-h" className="text-xs font-semibold tracking-wide text-faint uppercase">
-                Linked from {linked.length ? `· ${linked.length}` : ''}
-              </h2>
-              {linked.length ? (
-                <ul className="mt-1 flex flex-wrap gap-1.5">
-                  {linked.map((k) => (
-                    <li key={k}>
-                      <Link to="/notes" search={{ n: k }} className="inline-block rounded bg-sunken px-2 py-0.5 text-sm hover:text-accent">
-                        {noteTitle(k)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-faint">No other note links here yet.</p>
-              )}
-            </section>
-          </div>
+              {showPanel && <SidePanel noteKey={current} text={text} />}
+            </div>
+            <div className="flex h-7 shrink-0 items-center gap-3 border-t border-rule px-3 text-xs text-faint">
+              <span>
+                {words} word{words === 1 ? '' : 's'}
+              </span>
+              <span>{unsaved.has(current) ? (connected ? 'Unsaved changes (kept in this browser)' : 'Kept in this browser') : connected ? 'Saved to GitHub' : 'Kept in this browser'}</span>
+              {connected && conn && <span className="ml-auto font-mono">{conn.owner}/{conn.repo}</span>}
+            </div>
+          </>
         )}
       </section>
     </div>

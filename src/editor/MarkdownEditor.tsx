@@ -37,6 +37,11 @@ interface Props {
   actions?: ReactNode
   // Extra TipTap extensions (notes add [[wikilinks]]).
   extra?: AnyExtension[]
+  // Full-pane document layout (Notes page): no box, fills its parent's
+  // height, readable line length, scrolls inside.
+  flush?: boolean
+  // Rendered above the text inside the scrolling document (e.g. a title).
+  header?: ReactNode
 }
 
 function extensions(variant: EditorVariant, placeholder: string | undefined, onSave: () => void, extra: AnyExtension[]) {
@@ -57,7 +62,7 @@ function extensions(variant: EditorVariant, placeholder: string | undefined, onS
   ]
 }
 
-function Toolbar({ editor, variant, actions }: { editor: Editor; variant: EditorVariant; actions?: ReactNode }) {
+function Toolbar({ editor, variant, actions, flush }: { editor: Editor; variant: EditorVariant; actions?: ReactNode; flush?: boolean }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -103,7 +108,7 @@ function Toolbar({ editor, variant, actions }: { editor: Editor; variant: Editor
   }
   const sep = (k: string) => <span key={k} className="mx-1 h-4 w-px bg-rule" aria-hidden />
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-rule bg-raised/95 px-2 py-1 backdrop-blur" role="toolbar" aria-label="Formatting">
+    <div className={cx('sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-rule px-2 py-1 backdrop-blur', flush ? 'bg-paper/95' : 'bg-raised/95')} role="toolbar" aria-label="Formatting">
       {btn('↶', false, () => c().undo().run(), 'Undo', 'Mod-z', !s.undo)}
       {btn('↷', false, () => c().redo().run(), 'Redo', 'Mod-Shift-z', !s.redo)}
       {sep('s0')}
@@ -134,7 +139,7 @@ function Toolbar({ editor, variant, actions }: { editor: Editor; variant: Editor
   )
 }
 
-export function MarkdownEditor({ value, onChange, variant = 'content', placeholder, className, label, onSave, actions, extra = [] }: Props) {
+export function MarkdownEditor({ value, onChange, variant = 'content', placeholder, className, label, onSave, actions, extra = [], flush = false, header }: Props) {
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
   const onSaveRef = useRef(onSave)
@@ -151,7 +156,7 @@ export function MarkdownEditor({ value, onChange, variant = 'content', placehold
       immediatelyRender: false,
       editorProps: {
         attributes: {
-          class: cx('prose pb-editor min-h-64 px-5 py-4 outline-none', variant === 'quiz' && 'pb-quiz'),
+          class: cx('prose pb-editor outline-none', flush ? 'pb-editor-doc min-h-[40vh]' : 'min-h-64 px-5 py-4', variant === 'quiz' && 'pb-quiz'),
           ...(label ? { 'aria-label': label } : {}),
           'aria-multiline': 'true',
         },
@@ -170,6 +175,29 @@ export function MarkdownEditor({ value, onChange, variant = 'content', placehold
     emitted.current = value
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
   }, [editor, value])
+
+  if (flush) {
+    return (
+      <div data-pb-editor tabIndex={-1} className={cx('flex h-full min-h-0 flex-col bg-paper outline-none', className)}>
+        {editor && <Toolbar editor={editor} variant={variant} actions={actions} flush />}
+        <div
+          className="min-h-0 flex-1 cursor-text overflow-y-auto"
+          // Clicking the empty space below the text puts the cursor at the end.
+          onMouseDown={(e) => {
+            if (editor && !(e.target as HTMLElement).closest('.ProseMirror, a, button, input')) {
+              e.preventDefault()
+              editor.commands.focus('end')
+            }
+          }}
+        >
+          <div className="mx-auto w-full max-w-[46rem] px-8 pt-10 pb-[45vh]">
+            {header}
+            <EditorContent editor={editor} />
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // overflow-clip, not overflow-hidden: hidden would make this box its own
   // scroll container and the sticky toolbar would scroll away with the page.

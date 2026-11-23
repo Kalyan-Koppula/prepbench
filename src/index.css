@@ -497,6 +497,20 @@ label:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error,
 .pb-editor {
   max-width: none;
 }
+/* The editing surface is the focus: no ring around the text itself. */
+.ProseMirror.pb-editor:focus-visible {
+  outline: none;
+}
+/* Notes page: a document, not a form field. */
+.pb-editor-doc {
+  font-size: 16px;
+  line-height: 1.75;
+}
+.pb-editor-doc h1 {
+  font-size: 1.6rem;
+  font-weight: 750;
+  margin: 1.6em 0 0.5em;
+}
 .pb-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
@@ -533,6 +547,11 @@ label:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error,
 .pb-codeblock pre {
   border: 0 !important;
   margin: 0 !important;
+}
+/* Code keeps its lines: long ones scroll sideways instead of wrapping. */
+.pb-codeblock pre,
+.pb-codeblock code {
+  white-space: pre;
 }
 /* lowlight (highlight.js class names) */
 .pb-codeblock .hljs-comment,

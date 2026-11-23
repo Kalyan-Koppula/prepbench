@@ -3,7 +3,7 @@
 // every item and by the Notes page. Supports [[wikilinks]] to other notes and
 // to problems.
 import { useNavigate } from '@tanstack/react-router'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cx } from '../components/ui'
 import { WikiLink } from '../editor/WikiLink'
 import { createFreeNote, keyForTarget, noteHref, resolveTarget, searchTargets } from '../lib/noteLinks'
@@ -39,7 +39,21 @@ export function SaveButton({ noteKey }: { noteKey: string }) {
   )
 }
 
-export function NoteEditor({ noteKey, fallback, placeholder, className }: { noteKey: string; fallback?: string; placeholder?: string; className?: string }) {
+export function NoteEditor({
+  noteKey,
+  fallback,
+  placeholder,
+  className,
+  flush,
+  header,
+}: {
+  noteKey: string
+  fallback?: string
+  placeholder?: string
+  className?: string
+  flush?: boolean
+  header?: ReactNode
+}) {
   const navigate = useNavigate()
   const conn = useNotesConnection()
   const connected = !!conn?.repo && !conn.problem
@@ -94,6 +108,8 @@ export function NoteEditor({ noteKey, fallback, placeholder, className }: { note
         actions={<SaveButton noteKey={noteKey} />}
         extra={extra}
         className={className}
+        flush={flush}
+        header={header}
       />
     </Suspense>
   )

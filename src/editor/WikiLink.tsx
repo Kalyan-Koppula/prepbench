@@ -5,7 +5,7 @@
 // Typing `[[` opens a picker. Links render as chips (custom node view);
 // clicking one opens the note or item, and a link to a missing note offers to
 // create it. In Markdown they stay plain `[[target|label]]` text.
-import { mergeAttributes, Node, nodeInputRule, type Editor, type Range } from '@tiptap/core'
+import { InputRule, mergeAttributes, Node, type Editor, type Range } from '@tiptap/core'
 import { NodeViewWrapper, ReactNodeViewRenderer, ReactRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { forwardRef, useImperativeHandle, useState } from 'react'
@@ -135,10 +135,12 @@ export const WikiLink = Node.create<WikiLinkOptions>({
   // Typing a whole [[target]] or [[target|label]] by hand makes a link too.
   addInputRules() {
     return [
-      nodeInputRule({
+      // A plain rule: nodeInputRule would keep the brackets around the link.
+      new InputRule({
         find: /\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]$/,
-        type: this.type,
-        getAttributes: (m) => ({ target: m[1].trim(), label: m[2]?.trim() ?? null }),
+        handler: ({ state, range, match }) => {
+          state.tr.replaceWith(range.from, range.to, this.type.create({ target: match[1].trim(), label: match[2]?.trim() ?? null }))
+        },
       }),
     ]
   },
