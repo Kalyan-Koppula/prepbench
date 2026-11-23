@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button, cx } from '../components/ui'
 import { formatFullDate } from '../lib/dates'
@@ -117,7 +117,12 @@ export default function Admin({ users }: { users: AdminUser[] }) {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20">
       <header className="pt-10 pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Users</h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-3xl font-extrabold tracking-tight">Users</h1>
+          <Link to="/admin/content" search={{ item: undefined }} className="rounded-md border border-rule bg-raised px-3 py-1.5 text-sm font-medium hover:border-rule-strong">
+            Edit content →
+          </Link>
+        </div>
         <p className="mt-1 text-graphite">
           Anyone can sign in with GitHub. Approved accounts save progress to the server; waiting ones keep it in their browser.
           {me?.role === 'superadmin' ? ' As super admin you also choose who is an admin.' : ' Only the super admin can change who is an admin.'}

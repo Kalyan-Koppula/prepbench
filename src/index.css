@@ -478,3 +478,70 @@ label:has(:is(:user-invalid, .user-invalid-fallback)) .pb-field-error,
   content-visibility: auto;
   contain-intrinsic-size: auto none auto 600px;
 }
+
+/* ---------- WYSIWYG editor (src/editor) ---------- */
+.pb-editor {
+  max-width: none;
+}
+.pb-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+.pb-editor table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.pb-editor th,
+.pb-editor td {
+  border: 1px solid var(--rule);
+  padding: 0.35rem 0.6rem;
+  vertical-align: top;
+  position: relative;
+}
+.pb-editor th {
+  background: var(--sunken);
+  text-align: left;
+}
+.pb-editor .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  pointer-events: none;
+}
+.pb-editor a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.pb-codeblock pre {
+  border: 0 !important;
+  margin: 0 !important;
+}
+/* lowlight (highlight.js class names) */
+.pb-codeblock .hljs-comment,
+.pb-codeblock .hljs-quote {
+  color: var(--faint);
+  font-style: italic;
+}
+.pb-codeblock .hljs-keyword,
+.pb-codeblock .hljs-selector-tag,
+.pb-codeblock .hljs-built_in {
+  color: var(--accent);
+}
+.pb-codeblock .hljs-string,
+.pb-codeblock .hljs-attr,
+.pb-codeblock .hljs-template-string {
+  color: var(--pass);
+}
+.pb-codeblock .hljs-number,
+.pb-codeblock .hljs-literal,
+.pb-codeblock .hljs-type {
+  color: var(--medium);
+}
+.pb-codeblock .hljs-title,
+.pb-codeblock .hljs-function .hljs-title {
+  color: var(--hard);
+}

@@ -35,7 +35,7 @@ export const authed = createMiddleware({ type: 'function' })
     return next()
   })
 
-const adminOnly = createMiddleware({ type: 'function' })
+export const adminOnly = createMiddleware({ type: 'function' })
   .middleware([authed])
   .server(async ({ next, context }) => {
     if (context.user.role !== 'admin' && context.user.role !== 'superadmin') throw new HttpError(403, 'Admins only')

@@ -176,9 +176,14 @@ function UserMenu() {
           Account
         </Link>
         {isAdmin(user) && (
-          <Link to="/admin" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
-            Manage users
-          </Link>
+          <>
+            <Link to="/admin" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
+              Manage users
+            </Link>
+            <Link to="/admin/content" search={{ item: undefined }} onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
+              Edit content
+            </Link>
+          </>
         )}
         <button
           type="button"
@@ -289,7 +294,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     const path = takeOfflinePath()
     if (path && path !== '/') router.history.replace(path)
   }, [router])
-  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
+  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|admin\/content|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
   const bare = pathname === '/login'
 
   useEffect(() => {
