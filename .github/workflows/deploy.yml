@@ -20,16 +20,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
       - name: Use the latest content
         run: git submodule update --remote content && git -C content log -1 --format='content @ %h %s'
 
-      - uses: actions/setup-node@v4
+      # Bun installs packages and runs the content checks. Vite's build runs
+      # on Node: its prerender step serves pages from a local copy of the
+      # Worker, which times out under Bun's runtime.
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - uses: oven-sh/setup-bun@v2
 
       - run: bun install --frozen-lockfile

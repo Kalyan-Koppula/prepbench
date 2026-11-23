@@ -17,9 +17,9 @@
   "vars": {
     "PRERENDER_TOKEN": "",
     "SUPER_ADMIN_GITHUB_ID": "82459423",
-    "CONTENT_APP_ID": "",
-    "NOTES_APP_SLUG": "",
-    "NOTES_APP_CLIENT_ID": ""
+    "CONTENT_APP_ID": "5889945",
+    "NOTES_APP_SLUG": "prepbench-notes",
+    "NOTES_APP_CLIENT_ID": "Iv23lijn8wFkLS3vfBjR"
   },
   // Pages and server functions go through src/server.ts first so pages are
   // only served to signed-in users. Hashed build assets, icons and the
