@@ -441,7 +441,7 @@ export default function ContentEditor({ item }: { item?: string }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-72 shrink-0 flex-col border-r border-rule bg-paper">
+      <aside className={cx('w-full shrink-0 flex-col border-rule bg-paper md:flex md:w-72 md:border-r', item ? 'hidden' : 'flex')}>
         <div className="flex items-center gap-2 border-b border-rule p-3">
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by path" aria-label="Filter content" className="h-8 min-w-0 flex-1 rounded-md border border-rule bg-raised px-2 text-sm" />
           <Button size="sm" variant="primary" disabled={!tree} onClick={() => setDialog('new')}>
@@ -501,9 +501,12 @@ export default function ContentEditor({ item }: { item?: string }) {
         <PublishList publishes={publishes} />
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className={cx('min-w-0 flex-1 flex-col', item ? 'flex' : 'hidden md:flex')}>
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-rule px-4">
-          <Link to="/admin" className="text-sm text-graphite hover:text-ink">
+          <Link to="/admin/content" search={{ item: undefined }} className="text-sm text-graphite hover:text-ink md:hidden" aria-label="All content">
+            ‹ All
+          </Link>
+          <Link to="/admin" className="hidden text-sm text-graphite hover:text-ink md:inline">
             Users
           </Link>
           <span className="text-faint">/</span>

@@ -190,7 +190,7 @@ export function MarkdownEditor({ value, onChange, variant = 'content', placehold
             }
           }}
         >
-          <div className="mx-auto w-full max-w-[46rem] px-8 pt-10 pb-[45vh]">
+          <div className="mx-auto w-full max-w-[46rem] px-5 pt-8 pb-[45vh] sm:px-8 sm:pt-10">
             {header}
             <EditorContent editor={editor} />
           </div>

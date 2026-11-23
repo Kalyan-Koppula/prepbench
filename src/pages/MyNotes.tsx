@@ -266,7 +266,8 @@ export default function MyNotes({ selected }: { selected?: string }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className={cx('w-72 shrink-0 flex-col border-r border-rule bg-sunken/40', showFiles ? 'flex' : 'hidden')}>
+      {/* Phones show the list or the open note; desktops show both (list can be hidden). */}
+      <aside className={cx('w-full shrink-0 flex-col border-rule bg-sunken/40 md:w-72 md:border-r', current ? 'hidden' : 'flex', showFiles ? 'md:flex' : 'md:hidden')}>
         <div className="flex items-center gap-2 border-b border-rule p-3">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search notes" aria-label="Search notes" className="h-8 min-w-0 flex-1 rounded-md border border-rule bg-raised px-2 text-sm" />
           <Button size="sm" variant="primary" onClick={() => newNote()}>
@@ -315,9 +316,14 @@ export default function MyNotes({ selected }: { selected?: string }) {
         </nav>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className={cx('min-w-0 flex-1 flex-col', current ? 'flex' : 'hidden md:flex')}>
         <div className="flex h-10 shrink-0 items-center gap-1 border-b border-rule px-2 text-sm">
-          <button type="button" onClick={() => setShowFiles((v) => !v)} className={ICON} aria-pressed={showFiles} title={showFiles ? 'Hide file list' : 'Show file list'}>
+          <Link to="/notes" search={{ n: undefined }} className={cx(ICON, 'md:hidden')} aria-label="All notes" title="All notes">
+            <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+              <path d="M12 4 6 10l6 6" />
+            </svg>
+          </Link>
+          <button type="button" onClick={() => setShowFiles((v) => !v)} className={cx(ICON, 'hidden md:grid')} aria-pressed={showFiles} title={showFiles ? 'Hide file list' : 'Show file list'}>
             <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
               <rect x="3" y="4" width="14" height="12" rx="1.5" />
               <path d="M8 4v12" />

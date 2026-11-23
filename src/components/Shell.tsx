@@ -251,11 +251,18 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
                 </Link>
               </li>
               {isAdmin(user) && (
-                <li>
-                  <Link to="/admin" onClick={onClose} className="block py-3 text-base text-graphite">
-                    Manage users
-                  </Link>
-                </li>
+                <>
+                  <li>
+                    <Link to="/admin" onClick={onClose} className="block py-3 text-base text-graphite">
+                      Manage users
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/admin/content" search={{ item: undefined }} onClick={onClose} className="block py-3 text-base text-graphite">
+                      Edit content
+                    </Link>
+                  </li>
+                </>
               )}
               <li>
                 <button

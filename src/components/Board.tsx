@@ -46,7 +46,7 @@ export default function Board() {
                       item={item}
                       search={{ from: `col:${colId}` }}
                       title={`${item.title} · ${item.difficulty} · ${STATUS_LABEL[status]}`}
-                      className={cx('block size-[14px] rounded-[2px] transition-colors', cellClass[status])}
+                      className={cx('block size-[14px] rounded-[2px] transition-colors pointer-coarse:size-[24px]', cellClass[status])}
                     >
                       <span className="sr-only">
                         {item.title}, {item.difficulty}, {STATUS_LABEL[status]}

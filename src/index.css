@@ -764,6 +764,14 @@ kbd {
 .pb-offline-panel {
   position-anchor: --pb-offline;
 }
+@media (width < 40rem) {
+  .pb-appearance-panel {
+    position-area: none;
+    inset: 3.25rem 0.5rem auto;
+    width: auto;
+    margin: 0;
+  }
+}
 @supports not (position-area: block-end) {
   .pb-user-menu,
   .pb-offline-panel,
