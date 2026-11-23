@@ -24,6 +24,7 @@ const links = [
   { to: '/java', label: 'Java' },
   { to: '/review', label: 'Review' },
   { to: '/read', label: 'Read' },
+  { to: '/notes', label: 'Notes' },
 ] as const
 
 // Section highlighting follows the item, not just the URL prefix.
@@ -173,9 +174,6 @@ function UserMenu() {
           <div className="truncate font-medium">{user.name}</div>
           <div className="truncate text-xs text-graphite">@{user.login}</div>
         </div>
-        <Link to="/notes" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
-          My notes
-        </Link>
         <Link to="/account" onClick={close} className="block px-3 py-1.5 hover:bg-sunken">
           Account
         </Link>
@@ -239,11 +237,6 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
           ))}
           {user && (
             <>
-              <li>
-                <Link to="/notes" onClick={onClose} className="block py-3 text-base text-graphite">
-                  My notes
-                </Link>
-              </li>
               <li>
                 <Link to="/account" onClick={onClose} className="block py-3 text-base text-graphite">
                   Account
@@ -366,7 +359,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="hidden h-8 items-center gap-6 rounded-md border border-rule bg-raised px-2.5 text-sm text-faint hover:border-rule-strong md:flex"
+              className="hidden h-8 items-center gap-6 rounded-md border border-rule bg-raised px-2.5 text-sm text-faint hover:border-rule-strong lg:flex"
             >
               Search
               <span className="flex gap-0.5">
@@ -377,7 +370,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken md:hidden"
+              className="grid size-8 place-items-center rounded-md text-graphite hover:bg-sunken lg:hidden"
               aria-label="Search"
             >
               <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
