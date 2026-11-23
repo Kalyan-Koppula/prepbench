@@ -39,6 +39,8 @@ jobs:
       - run: bun run content:check
       - run: bun run content:check-hooks
       - run: bun run build
+      # worker-configuration.d.ts (the Env types) is generated, not committed.
+      - run: bun run cf-typegen
       - run: bunx tsc -b
 
       - name: Apply database migrations
