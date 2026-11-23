@@ -413,18 +413,32 @@ kbd {
   }
 }
 
-/* The account popover sits under its trigger via CSS anchor positioning
-   (the popoverTarget invoker is its implicit anchor). */
-.pb-user-menu:popover-open,
-.pb-offline-panel:popover-open {
+/* Header popovers sit under their trigger via CSS anchor positioning. The
+   position applies whether or not the popover is open: during the fade-out
+   it's no longer :popover-open, and without these rules it would fall back
+   to the UA's centred popover position for 150ms (a visible jump). */
+.pb-anchor-user {
+  anchor-name: --pb-user;
+}
+.pb-anchor-offline {
+  anchor-name: --pb-offline;
+}
+.pb-user-menu,
+.pb-offline-panel {
   position-area: block-end span-inline-start;
   position-try-fallbacks: flip-block;
   inset: auto;
   margin: 0.25rem 0 0;
 }
+.pb-user-menu {
+  position-anchor: --pb-user;
+}
+.pb-offline-panel {
+  position-anchor: --pb-offline;
+}
 @supports not (position-area: block-end) {
-  .pb-user-menu:popover-open,
-  .pb-offline-panel:popover-open {
+  .pb-user-menu,
+  .pb-offline-panel {
     inset: 3rem 1rem auto auto;
     margin: 0;
   }

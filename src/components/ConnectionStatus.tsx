@@ -14,7 +14,7 @@ export function OfflineBadge() {
         type="button"
         popoverTarget="offline-panel"
         aria-expanded={open}
-        className="flex h-7 items-center gap-1.5 rounded-full border border-rule bg-raised px-2.5 text-xs font-semibold text-graphite hover:border-rule-strong hover:text-ink"
+        className="pb-anchor-offline flex h-7 items-center gap-1.5 rounded-full border border-rule bg-raised px-2.5 text-xs font-semibold text-graphite hover:border-rule-strong hover:text-ink"
       >
         <span className="size-1.5 rounded-full bg-mark" aria-hidden />
         Offline
