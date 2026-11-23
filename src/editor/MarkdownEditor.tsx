@@ -144,8 +144,10 @@ export function MarkdownEditor({ value, onChange, variant = 'content', placehold
     editor.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
   }, [editor, value])
 
+  // overflow-clip, not overflow-hidden: hidden would make this box its own
+  // scroll container and the sticky toolbar would scroll away with the page.
   return (
-    <div className={cx('flex flex-col overflow-hidden rounded-md border border-rule bg-raised', className)}>
+    <div className={cx('flex flex-col overflow-clip rounded-md border border-rule bg-raised', className)}>
       {editor && <Toolbar editor={editor} variant={variant} />}
       <EditorContent editor={editor} className="min-h-0 flex-1 overflow-y-auto" />
     </div>
