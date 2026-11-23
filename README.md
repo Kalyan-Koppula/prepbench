@@ -14,6 +14,8 @@ Personal interview-prep workbench for DSA and frontend rounds. A TanStack Start 
 ## Develop
 
 ```bash
+git clone --recurse-submodules https://github.com/Kalyan-Koppula/prepbench.git
+git submodule update --remote content                # pull the latest content
 bun install
 bun run db:migrate                                  # create the local D1 schema
 # .env: GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET from a dev OAuth App
@@ -39,7 +41,8 @@ The D1 database id lives in `wrangler.jsonc`. `wrangler d1 create prepbench` cre
 
 ## How it works
 
-- `content/`: markdown, JSON and TS sources. See [docs/content-guide.md](docs/content-guide.md) for the authoring format.
+- `content/`: a submodule of the public [prepbench-content](https://github.com/Kalyan-Koppula/prepbench-content) repo (markdown, JSON and TS sources; format in [docs/content-guide.md](docs/content-guide.md)). Its CI runs the content checks, and every merge to its `main` triggers this repo's deploy.
+- `.github/workflows/deploy.yml`: on push here or a `content-updated` dispatch, builds with the latest content, applies D1 migrations and deploys. Needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
 - `scripts/content/pipeline.ts`: build-time compiler. It validates content, runs `solution.ts` (and `brute.ts` when present) to compute and cross-check expected outputs, renders markdown with Shiki, and writes `src/generated/*.json`, which route loaders read.
 - `src/routes/`: TanStack Start file routes. Problem, pattern, article and list pages are prerendered at build time (304 pages). `/admin`, `/account` and `/mock/session` render on demand.
 - `src/server.ts`: the Worker entry. It runs before pages but not before hashed assets, icons or the service worker (`run_worker_first` patterns), handles `/auth/github`, redirects anyone without a session to `/login`, then serves the prerendered page or hands off to TanStack Start. The build-time prerenderer gets through with a one-off token that only the local build Worker has.

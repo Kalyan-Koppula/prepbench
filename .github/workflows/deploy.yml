@@ -1,0 +1,51 @@
+# Builds the app with the latest content and deploys it to Cloudflare.
+# Runs on pushes here, and when prepbench-content's main changes (its
+# workflow sends a `content-updated` repository_dispatch after its checks pass).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [content-updated]
+  workflow_dispatch:
+
+# One deploy at a time; a newer trigger waits and then ships the latest of everything.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Use the latest content
+        run: git submodule update --remote content && git -C content log -1 --format='content @ %h %s'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+      - run: bun run content:check
+      - run: bun run content:check-hooks
+      - run: bun run build
+      - run: bunx tsc -b
+
+      - name: Apply database migrations
+        run: bunx wrangler d1 migrations apply prepbench --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy
+        run: bunx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

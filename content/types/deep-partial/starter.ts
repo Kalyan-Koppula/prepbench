@@ -1,1 +1,0 @@
-type DeepPartial<T> = any

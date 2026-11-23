@@ -1,1 +1,0 @@
-type Chainable<T = {}> = any
