@@ -46,6 +46,14 @@ export function toSessionUser(row: Row, superAdminId: string | undefined): Sessi
 
 export const isAdmin = (u: Pick<SessionUser, 'role'> | null | undefined) => u?.role === 'admin' || u?.role === 'superadmin'
 
+// Who can open everything beyond the free sample. Today: any approved account
+// (the super admin is always active). A paid tier would be decided here.
+export const hasFullAccess = (u: Pick<SessionUser, 'status'> | null | undefined) => u?.status === 'active'
+
+// Set by the Worker on every request it hands to TanStack Start (never taken
+// from the client): 'full' or 'preview'. Server-side loaders read it.
+export const ACCESS_HEADER = 'x-pb-access'
+
 export function parseCookie(header: string | null, name: string): string | undefined {
   if (!header) return undefined
   for (const part of header.split(';')) {

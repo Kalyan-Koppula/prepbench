@@ -155,7 +155,14 @@ function UserMenu() {
   const online = useOnline()
   const [open, setOpen] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
-  if (loading || !user) return null
+  const pathname = useLocation({ select: (l) => l.pathname })
+  if (loading) return null
+  if (!user)
+    return (
+      <a href={`/auth/github?next=${encodeURIComponent(pathname)}`} className="inline-flex h-8 items-center rounded-md bg-ink px-3 text-sm font-semibold text-paper hover:opacity-90">
+        Sign in
+      </a>
+    )
   const initial = (user.name || user.login).charAt(0).toUpperCase()
   const close = () => panel.current?.hidePopover()
   // A disclosure, not an ARIA menu: a short list users Tab through. popover="auto"
@@ -243,6 +250,13 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
               </Link>
             </li>
           ))}
+          {!user && (
+            <li>
+              <a href={`/auth/github?next=${encodeURIComponent(pathname)}`} className="block py-3 text-base font-semibold text-ink">
+                Sign in with GitHub
+              </a>
+            </li>
+          )}
           {user && (
             <>
               <li>
@@ -282,13 +296,14 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
   )
 }
 
-// Pending accounts can use everything; this says why nothing is saved yet.
+// Pending accounts get the free sample; this says why the rest is locked and
+// nothing is saved yet.
 function PendingBanner() {
   const { user, approved } = useSession()
   if (!user || approved) return null
   return (
     <div className="shrink-0 border-b border-rule bg-mark/15 px-4 py-1.5 text-center text-[13px] text-ink" role="status">
-      Your account is waiting for an admin's approval. Everything works; progress stays in this browser until then.{' '}
+      Your account is waiting for an admin's approval. Until then you can use the free sample, and progress stays in this browser.{' '}
       <Link to="/account" className="font-semibold underline underline-offset-2">
         Details
       </Link>

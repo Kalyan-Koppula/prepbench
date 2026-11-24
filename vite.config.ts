@@ -5,16 +5,16 @@ import react from '@vitejs/plugin-react'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
-import { contentPlugin } from './scripts/content/vite-plugin.ts'
+import { contentPlugin, generateContentOnce } from './scripts/content/vite-plugin.ts'
 
-// Pages that need a signed-in user or client-only state are rendered on
-// demand; everything else is prerendered to static HTML at build time.
-const DYNAMIC_PAGES = ['/admin', '/account', '/mock/session', '/auth']
+// Everything is prerendered to static HTML at build time except the admin
+// pages, which load server data for admins only and render on demand, and the
+// sign-in routes (/auth/…), which are Worker routes the crawler finds as links.
+const DYNAMIC_PAGES = ['/admin', '/auth']
 
 // Item links carry list context in the query (?from=list:js), which the
 // crawler skips, so every item page is seeded explicitly from the manifest
-// the last content build wrote. (A fresh checkout's first build falls back to
-// crawling; those pages still render on demand in the Worker.)
+// (generated before this list is read; see generateContentOnce).
 function itemPages(): { path: string }[] {
   const file = new URL('./src/generated/manifest.json', import.meta.url)
   if (!existsSync(file)) return []
@@ -42,7 +42,21 @@ function itemPages(): { path: string }[] {
   ].map((path) => ({ path }))
 }
 
-export default defineConfig(({ command }) => {
+// Locked items are prerendered twice: in full at their own path (served to
+// accounts with full access) and as the public preview under /_preview/
+// (served to everyone else). The trailing slash only keeps the crawler from
+// treating the two as one page; the request is the same.
+function previewPages(token: string) {
+  const file = new URL('./src/generated/locked-pages.json', import.meta.url)
+  if (!existsSync(file)) return []
+  const paths = JSON.parse(readFileSync(file, 'utf8')) as string[]
+  return paths.map((path) => ({
+    path: `${path}/`,
+    prerender: { outputPath: `/_preview${path}`, headers: { 'x-prerender-token': token, 'x-prerender-access': 'preview' } },
+  }))
+}
+
+export default defineConfig(async ({ command }) => {
   // The build-time prerenderer has to get past the auth gate in src/server.ts.
   // It sends this one-off token, which the local Worker sees as a var; the
   // deployed Worker never has it.
@@ -53,13 +67,25 @@ export default defineConfig(({ command }) => {
     process.env.CLOUDFLARE_INCLUDE_PROCESS_ENV = 'true'
   }
   const prerenderToken = process.env.PRERENDER_TOKEN ?? ''
+  if (command === 'build') await generateContentOnce(process.cwd())
+  const pages =
+    command === 'build'
+      ? [
+          ...itemPages(),
+          ...previewPages(prerenderToken),
+          // The page the Worker answers unknown paths with (status 404): the
+          // router's own not-found render of a path no route matches, so it
+          // hydrates the same at any unknown URL.
+          { path: '/__not-found', prerender: { outputPath: '/_404', headers: { 'x-prerender-token': prerenderToken, 'x-prerender-404': 'ok' } } },
+        ]
+      : []
 
   return {
     plugins: [
       contentPlugin(),
       cloudflare({ viteEnvironment: { name: 'ssr' } }),
       tanstackStart({
-        pages: command === 'build' ? itemPages() : [],
+        pages,
         prerender: {
           enabled: true,
           crawlLinks: true,
@@ -75,6 +101,6 @@ export default defineConfig(({ command }) => {
       react(),
       tailwindcss(),
     ],
-    worker: { format: 'es' },
+    worker: { format: 'es' as const },
   }
 })

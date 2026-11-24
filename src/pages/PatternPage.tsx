@@ -1,9 +1,11 @@
+import { LockedPreview } from '../items/LockedPreview'
 import { Link } from '@tanstack/react-router'
 import { DifficultyText, ProgressBar, StatusSquare, statusOf } from '../components/ui'
 import { useDsaProgress } from '../dsa/progress'
 import { manifest, patternsById, problemsInPattern } from '../lib/content'
 
-export default function PatternPage({ id, html }: { id: string; html: string }) {
+// `locked`: `html` is only the cheat sheet's first paragraph (a preview).
+export default function PatternPage({ id, html, locked = false }: { id: string; html: string; locked?: boolean }) {
   const pattern = patternsById.get(id)
   const progress = useDsaProgress()
 
@@ -34,7 +36,11 @@ export default function PatternPage({ id, html }: { id: string; html: string }) 
         <p className="mt-1 max-w-2xl text-graphite">{pattern.summary}</p>
       </header>
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <article className="prose min-w-0" dangerouslySetInnerHTML={{ __html: html }} />
+        {locked ? (
+          <LockedPreview title={`${pattern.title} cheat sheet`} introHtml={html} />
+        ) : (
+          <article className="prose min-w-0" dangerouslySetInnerHTML={{ __html: html }} />
+        )}
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold">Problems</h2>

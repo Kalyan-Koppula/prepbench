@@ -1,8 +1,6 @@
 import { QuestMap } from '../items/QuestMap'
 import { Link } from '@tanstack/react-router'
 import { Button, DifficultyText, ProgressBar, StatusSquare } from '../components/ui'
-import { primitives } from '../content/primitives'
-import { questions } from '../content/questions'
 import { MockTrend } from '../items/gamify'
 import { ContinueCard, PlanCards } from '../items/hub'
 import { planProgress, plansOf } from '../items/plans'
@@ -50,6 +48,8 @@ export default function FrontendHub() {
   const due = dueCards(quiz).filter(([, r]) => deckIds.has(r.deck)).length
   const worksheets = plansOf('frontend').filter((p) => p.kind === 'worksheet')
   const stats = useStats()
+  const questions = manifest.ui
+  const primitives = manifest.primitives
   const uiSolved = questions.filter((q) => ui[q.id]?.status === 'solved').length
   const primSolved = primitives.filter((p) => primProgress[p.id]?.status === 'solved').length
   const tracks = manifest.tracks.filter((t) => t.section === 'frontend' && t.id !== 'playbook')

@@ -3,7 +3,7 @@ import { useClientValue } from '../lib/useClientValue'
 import { useEffect, useState } from 'react'
 import { Button, cx, DifficultyText, Spinner } from '../components/ui'
 import Workspace from '../dsa/Workspace'
-import { LIST_LABELS, loadProblem, problemsBySlug } from '../lib/content'
+import { fullOnly, LIST_LABELS, loadProblem, problemsBySlug } from '../lib/content'
 import { formatShortDate } from '../lib/dates'
 import type { ProblemData } from '../lib/contentTypes'
 import { clearMock, endMock, markMockSolved, mockHistory, setMockIndex, startMock, useMockSession, type Mix, type MockSession } from './mockSession'
@@ -14,7 +14,7 @@ function useProblem(slug: string) {
   const [state, setState] = useState<{ slug: string; data: ProblemData | null } | null>(null)
   useEffect(() => {
     let live = true
-    loadProblem(slug).then((data) => live && setState({ slug, data }))
+    fullOnly(loadProblem(slug)).then((data) => live && setState({ slug, data }))
     return () => {
       live = false
     }

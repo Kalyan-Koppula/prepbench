@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { logout as logoutFn } from '../server/fns'
-import { decodeProfile, PROFILE_COOKIE, type SessionUser } from '../server/auth'
+import type { SessionUser } from '../server/auth'
+import { readProfileCookie } from './profile'
 import { setActivitySink } from '../items/activity'
 import { setEventsServerEnabled, track } from './events'
 import { isOnline, subscribeOnline } from './network'
 import { requireOnline } from './offline'
-import { clearOfflinePages } from './pwa'
+import { cacheFullContent, clearOfflinePages } from './pwa'
 import { clearLocalProgress, startSync, stopSync } from './sync'
+
+export { readProfileCookie } from './profile'
 
 interface Session {
   user: SessionUser | null
@@ -18,15 +21,6 @@ interface Session {
 }
 
 const SessionContext = createContext<Session>({ user: null, loading: true, approved: false, logout: async () => {} })
-
-export function readProfileCookie(): SessionUser | null {
-  if (typeof document === 'undefined') return null
-  const raw = document.cookie
-    .split(';')
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${PROFILE_COOKIE}=`))
-  return decodeProfile(raw ? decodeURIComponent(raw.slice(PROFILE_COOKIE.length + 1)) : undefined)
-}
 
 // The Worker gate keeps a readable profile cookie in step with the account
 // (src/server.ts), so the page knows who is signed in without asking the
@@ -40,11 +34,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const u = readProfileCookie()
     setUser(u)
     setLoading(false)
-    if (!u) return
-    // Local activity is recorded for everyone; only approved accounts send it.
+    // Activity is recorded for everyone, signed in or not; it stays in this
+    // browser and goes up once the account is approved.
     setActivitySink(track)
-    if (u.status !== 'active') return
+    if (!u || u.status !== 'active') return
     setEventsServerEnabled(true)
+    // Keep every locked item on this device for offline use.
+    cacheFullContent()
     let syncing = false
     const begin = () => {
       if (syncing || !isOnline()) return

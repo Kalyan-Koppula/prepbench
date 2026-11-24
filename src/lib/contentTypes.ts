@@ -53,12 +53,15 @@ export interface QuizDeckData extends QuizDeckMeta {
   cards: QuizCard[]
 }
 
-export interface Exercise {
+export interface ExerciseMeta {
   id: string
   module: string // track id
   title: string
   path: string // file in the companion repo
   test: string // command to grade it
+}
+
+export interface Exercise extends ExerciseMeta {
   goal: string
   interview: string // the question this prepares you for
 }
@@ -97,11 +100,39 @@ export interface Manifest {
   tracks: TrackMeta[]
   articles: ArticleMeta[]
   quizDecks: QuizDeckMeta[]
-  exercises: Exercise[]
+  exercises: ExerciseMeta[]
   frontend: FrontendManifest
-  ui: UiQuestionMeta[] // machine-coding questions (full data lives in src/content/questions.ts)
+  ui: UiQuestionMeta[] // machine-coding questions (full data: src/generated/ui/<id>.json)
+  primitives: PrimitiveMeta[]
   plans: Plan[] // every plan, authored and generated, across sections
 }
+
+export interface PrimitiveMeta {
+  id: string
+  name: string
+}
+
+// ---------- Access ----------
+// The free sample is readable by anyone. Everything else ships as a preview
+// in the public bundle; the full version lives under /_c/ behind the Worker,
+// for approved accounts (src/server.ts).
+
+// What the public bundle holds for a locked item: its list metadata, the
+// first paragraph of its statement (for the preview and search engines), and
+// where the full version lives.
+export type Locked<M> = M & { locked: true; introHtml: string; full: string }
+
+export type Gated<Full, Meta> = Full | Locked<Meta>
+
+export const isLocked = <T extends object>(d: T): d is Extract<T, { locked: true }> => (d as { locked?: unknown }).locked === true
+
+export interface Access {
+  free: string[] // item keys anyone can open (`dsa:two-sum`, `pattern:two-pointers`, …)
+}
+
+// Pages that render a preview unless the viewer has full access (only the
+// Worker reads this: src/generated/locked-pages.json).
+export type LockedPages = string[]
 
 export interface UiQuestionMeta {
   id: string

@@ -2,6 +2,9 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cx, DifficultyText, ProgressBar, StatusSquare } from '../components/ui'
 import { FrequencyLabel } from '../fe/FeLayout'
+import { freeKeys } from '../lib/content'
+import { useSession } from '../lib/session'
+import { hasFullAccess } from '../server/auth'
 import { ItemLink } from './ItemNav'
 import { MasteryBadge, useMastery } from './mastery'
 import { listContext, matchesFilters, useNavSearch, type NavSearch } from './nav'
@@ -181,11 +184,20 @@ export function ItemList({ listId, intro, header }: { listId: ListId; intro: Rea
 }
 
 function Row({ item, status, search }: { item: Item; status: ItemStatus; search: NavSearch }) {
+  const { user } = useSession()
+  const locked = !hasFullAccess(user) && !freeKeys.has(item.key)
   return (
     <li className="border-b border-rule last:border-0">
       <ItemLink item={item} search={search} className="group flex items-center gap-3 px-1 py-2.5 hover:bg-sunken">
         <StatusSquare status={status} />
         <span className="min-w-0 flex-1 truncate font-medium group-hover:text-accent">{item.title}</span>
+        {locked ? (
+          <span className="text-xs text-faint" title="Sign in and get approved to open">
+            Members
+          </span>
+        ) : (
+          !hasFullAccess(user) && <span className="rounded bg-mark/20 px-1.5 text-xs leading-5 text-ink">Free</span>
+        )}
         <span className="hidden gap-1.5 md:flex">
           {item.lists
             .filter((l) => l !== 'extra')

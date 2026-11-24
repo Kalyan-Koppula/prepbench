@@ -6,6 +6,9 @@
 // - Pages: network first; the copy is cached for offline. Offline and not
 //   cached, the request boots the home page and the client router opens the
 //   intended path (content loaders run in the browser, so that works).
+// - Locked items' full versions (/_c/, approved accounts only): cache first in
+//   a cache that outlives versions (names are content-hashed); CACHE_FULL
+//   fetches all of them, and entries the new build no longer lists are pruned.
 // - Server functions (/_serverFn/) and everything else go to the network.
 /* eslint-disable no-restricted-globals */
 const MANIFEST = self.__PB_MANIFEST__
@@ -13,7 +16,8 @@ const VERSION = MANIFEST.version
 const PRECACHE = `prepbench-precache-${VERSION}`
 const PAGES = `prepbench-pages-${VERSION}`
 const RUNTIME = `prepbench-runtime-${VERSION}`
-const OWN = [PRECACHE, PAGES, RUNTIME]
+const FULL = 'prepbench-full'
+const OWN = [PRECACHE, PAGES, RUNTIME, FULL]
 // Pages that render per user or need the server on every load.
 const NO_CACHE_PAGES = ['/login', '/account', '/admin']
 const REDIRECT_KEY = 'prepbench-offline-path'
@@ -67,6 +71,9 @@ self.addEventListener('activate', (event) => {
       for (const key of await caches.keys()) {
         if (key.startsWith('prepbench-') && !OWN.includes(key)) await caches.delete(key)
       }
+      const full = await caches.open(FULL)
+      const keep = new Set(MANIFEST.full)
+      for (const req of await full.keys()) if (!keep.has(new URL(req.url).pathname)) await full.delete(req)
       if (self.registration.navigationPreload) await self.registration.navigationPreload.enable()
       await self.clients.claim()
     })(),
@@ -75,7 +82,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
-  if (event.data?.type === 'CLEAR_PAGES') event.waitUntil(caches.delete(PAGES))
+  if (event.data?.type === 'CLEAR_PAGES') event.waitUntil(Promise.all([caches.delete(PAGES), caches.delete(FULL)]))
+  if (event.data?.type === 'CACHE_FULL') event.waitUntil(cacheFull())
 })
 
 const pageKey = (url) => (url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : '/')
@@ -118,6 +126,40 @@ async function handleNavigate(event) {
   }
 }
 
+// Every locked item for offline use. Stops at the first refusal (signed out
+// or not approved) instead of asking for hundreds of files that will fail.
+let cachingFull = null
+function cacheFull() {
+  cachingFull ??= (async () => {
+    const cache = await caches.open(FULL)
+    const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
+    const missing = MANIFEST.full.filter((u) => !have.has(u))
+    let refused = false
+    await pool(missing, 4, async (url) => {
+      if (refused) return
+      try {
+        const res = await fetch(url, { credentials: 'same-origin' })
+        if (res.status === 401 || res.status === 403) refused = true
+        else if (cacheable(res)) await cache.put(url, res)
+      } catch {
+        // Offline or flaky: the rest are cached when visited.
+      }
+    })
+  })().finally(() => {
+    cachingFull = null
+  })
+  return cachingFull
+}
+
+async function fullFirst(request) {
+  const cache = await caches.open(FULL)
+  const hit = await cache.match(request, { ignoreSearch: true })
+  if (hit) return hit
+  const res = await fetch(request)
+  if (cacheable(res)) await cache.put(request, res.clone())
+  return res
+}
+
 async function cacheFirst(request) {
   const hit = await caches.match(request, { ignoreSearch: true, ignoreVary: true })
   if (hit) return hit
@@ -136,5 +178,6 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/_serverFn/') || url.searchParams.has('probe')) return
   if (request.mode === 'navigate') return event.respondWith(handleNavigate(event))
+  if (url.pathname.startsWith('/_c/')) return event.respondWith(fullFirst(request))
   if (url.pathname.startsWith('/assets/') || MANIFEST.files.includes(url.pathname)) return event.respondWith(cacheFirst(request))
 })

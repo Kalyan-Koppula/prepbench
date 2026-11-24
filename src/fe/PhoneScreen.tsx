@@ -2,7 +2,7 @@ import { emitActivity } from '../items/activity'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Button, cx, Spinner } from '../components/ui'
-import { loadJsQuestion, loadOutputQuestion, loadQuizDeck, manifest } from '../lib/content'
+import { fullOnly, loadJsQuestion, loadOutputQuestion, loadQuizDeck, manifest } from '../lib/content'
 import type { JsQuestionData, OutputQuestionData, QuizCard } from '../lib/contentTypes'
 import { rateCard } from '../lib/quiz'
 import { sectionOfDeck } from '../pages/Quiz'
@@ -52,7 +52,7 @@ async function createSession(): Promise<Session> {
   const js = freshFirst(f.jsQuestions.filter((q) => q.difficulty === 'Medium' && q.frequency !== 'low'), 'js')[0] ?? f.jsQuestions[0]
   const outputs = freshFirst(f.outputQuestions.filter((q) => q.difficulty !== 'Easy'), 'output').slice(0, 5)
   const decks = manifest.quizDecks.filter((d) => sectionOfDeck(d.id) === 'frontend')
-  const loaded = (await Promise.all(decks.map((d) => loadQuizDeck(d.id)))).filter((d) => !!d)
+  const loaded = (await Promise.all(decks.map((d) => fullOnly(loadQuizDeck(d.id))))).filter((d) => !!d)
   const cards = shuffle(loaded.flatMap((d) => d!.cards.map((c) => ({ deck: d!.id, id: c.id })))).slice(0, 10)
   return { startedAt: Date.now(), js: js.slug, outputs: outputs.map((o) => o.slug), cards, step: 0, jsSolved: false, outputCorrect: {}, cardResults: {} }
 }
@@ -114,10 +114,10 @@ export default function PhoneScreen() {
   useEffect(() => {
     if (!session) return
     let live = true
-    loadJsQuestion(session.js).then((q) => live && setJs(q))
-    Promise.all(session.outputs.map(loadOutputQuestion)).then((qs) => live && setOutputs(qs.filter((q): q is OutputQuestionData => !!q)))
+    fullOnly(loadJsQuestion(session.js)).then((q) => live && setJs(q))
+    Promise.all(session.outputs.map((s) => fullOnly(loadOutputQuestion(s)))).then((qs) => live && setOutputs(qs.filter((q): q is OutputQuestionData => !!q)))
     const deckIds = [...new Set(session.cards.map((c) => c.deck))]
-    Promise.all(deckIds.map(loadQuizDeck)).then((ds) => {
+    Promise.all(deckIds.map((id) => fullOnly(loadQuizDeck(id)))).then((ds) => {
       if (!live) return
       const byId = new Map(ds.flatMap((d) => (d ? d.cards.map((c) => [c.id, { ...c, deck: d.id }] as const) : [])))
       setCards(session.cards.map((c) => byId.get(c.id)).filter((c): c is QuizCard & { deck: string } => !!c))

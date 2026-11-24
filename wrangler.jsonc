@@ -21,14 +21,15 @@
     "NOTES_APP_SLUG": "prepbench-notes",
     "NOTES_APP_CLIENT_ID": "Iv23lijn8wFkLS3vfBjR"
   },
-  // Pages and server functions go through src/server.ts first so pages are
-  // only served to signed-in users. Hashed build assets, icons, the service
-  // worker and robots.txt are public and skip the Worker: that keeps a fresh
-  // offline install (~800 files) and crawlers from spending Worker requests.
+  // Pages, gated content (/_c/) and server functions go through src/server.ts
+  // first: it decides between a locked item's full page and its preview, and
+  // keeps personal pages behind a session. Hashed build assets, icons, the
+  // service worker, robots.txt and the sitemap skip the Worker: that keeps a
+  // fresh offline install (~800 files) and crawlers from spending requests.
   // An excluded path only skips the Worker if the file exists.
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/assets/*", "!/icons/*", "!/favicon.svg", "!/icons.svg", "!/sw.js", "!/manifest.webmanifest", "!/robots.txt"]
+    "run_worker_first": ["/*", "!/assets/*", "!/icons/*", "!/favicon.svg", "!/icons.svg", "!/sw.js", "!/manifest.webmanifest", "!/robots.txt", "!/sitemap.xml"]
   },
   // Daily at 03:17 UTC: purge expired sessions (scheduled() in src/server.ts).
   "triggers": { "crons": ["17 3 * * *"] },
