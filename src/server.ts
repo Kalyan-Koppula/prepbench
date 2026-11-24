@@ -81,4 +81,10 @@ export default {
     res ??= await handler.fetch(request)
     return user && isNavigation(request) ? withProfile(res, request, user) : res
   },
+
+  // Daily cron (wrangler.jsonc "triggers"): drop expired sessions, which
+  // userForToken already ignores, so the table doesn't grow forever.
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()).run()
+  },
 } satisfies ExportedHandler<Env>

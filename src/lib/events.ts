@@ -1,18 +1,19 @@
 // Client side of gamification. `track` appends an event to a localStorage
-// queue that is pushed to the server in batches (append-only, so nothing is
-// coalesced); the server computes XP. `useStats` shares one cached copy of the
-// server's derived stats across components and refreshes it after each push.
+// queue that the outbox (./outbox.ts) sends in batches (append-only, so nothing
+// is coalesced); the server computes XP. `useStats` shares one cached copy of
+// the server's derived stats across components; each send that carries events
+// returns fresh stats with it.
 import { useEffect, useSyncExternalStore } from 'react'
-import { getStats, logEvents, type Stats } from '../server/gamification'
+import { getStats, type Stats } from '../server/gamification'
+import { localDay, weekStartDay } from './dates'
+import { scheduleOutbox, setEventSource } from './outbox'
 import type { ClientEvent } from './xp'
 
 export type { Stats } from '../server/gamification'
 export type { ClientEvent, EventType } from './xp'
+export { localDay, weekStartDay } from './dates'
 
 const QUEUE_KEY = 'prepbench-events-queue'
-const BATCH = 100
-const FLUSH_DELAY = 800
-const RETRY_DELAY = 15_000
 // Mounting several components that use stats shouldn't refetch each time.
 const FRESH_MS = 5_000
 
@@ -20,29 +21,13 @@ const isBrowser = typeof window !== 'undefined'
 // Fallback when localStorage is unavailable or full.
 let memoryQueue: ClientEvent[] = []
 let storageOk = true
-let timer: ReturnType<typeof setTimeout> | undefined
-let flushing = false
 // Only approved accounts talk to the server. Pending ones still queue events
 // locally, so the work counts once an admin approves them.
 let serverEnabled = false
 
 export function setEventsServerEnabled(on: boolean) {
   serverEnabled = on
-  if (on) schedule(0)
-}
-
-// ---------- Dates ----------
-
-const pad = (n: number) => String(n).padStart(2, '0')
-
-export function localDay(d = new Date()): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-// Monday of the week containing `d`, as a local YYYY-MM-DD.
-export function weekStartDay(d = new Date()): string {
-  const back = (d.getDay() + 6) % 7
-  return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back))
+  if (on) scheduleOutbox(0)
 }
 
 // ---------- Queue ----------
@@ -74,7 +59,6 @@ function writeQueue(q: ClientEvent[]) {
 
 export function clearEventsQueue() {
   writeQueue([])
-  clearTimeout(timer)
   setStats(null)
 }
 
@@ -83,35 +67,22 @@ export function track(e: Omit<ClientEvent, 'id' | 'at' | 'day'> & Partial<Pick<C
   const at = e.at ?? Date.now()
   const event: ClientEvent = { ...e, id: crypto.randomUUID(), at, day: localDay(new Date(at)) }
   writeQueue([...readQueue(), event])
-  schedule(FLUSH_DELAY)
+  scheduleOutbox()
 }
 
-function schedule(ms: number) {
-  if (!isBrowser) return
-  clearTimeout(timer)
-  timer = setTimeout(() => void flush(), ms)
-}
-
-async function flush() {
-  if (flushing || !serverEnabled) return
-  const batch = readQueue().slice(0, BATCH)
-  if (!batch.length) return
-  flushing = true
-  let ok = false
-  try {
-    const res = await logEvents({ data: { events: batch } })
-    ok = true
+setEventSource({
+  take: (max) => (serverEnabled ? readQueue().slice(0, max) : []),
+  sent: (batch, result) => {
+    if (!batch.length) return
     const sent = new Set(batch.map((e) => e.id))
     writeQueue(readQueue().filter((e) => !sent.has(e.id)))
-    if (res.awarded.length) for (const l of xpListeners) l(res.awarded)
-    void refreshStats()
-  } catch {
-    schedule(RETRY_DELAY)
-  } finally {
-    flushing = false
-    if (ok && readQueue().length) schedule(0)
-  }
-}
+    if (result.awarded.length) for (const l of xpListeners) l(result.awarded)
+    if (result.stats) {
+      fetchedAt = Date.now()
+      setStats(result.stats)
+    }
+  },
+})
 
 // ---------- XP toasts ----------
 
@@ -191,12 +162,10 @@ export function useStats(): Stats | null {
 }
 
 if (isBrowser) {
-  window.addEventListener('online', () => schedule(0))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flush()
     // Back after a while (maybe a new day): pick up anything pushed elsewhere.
-    else if (stats && Date.now() - fetchedAt > 60_000) void refreshStats()
+    if (document.visibilityState === 'visible' && stats && Date.now() - fetchedAt > 60_000) void refreshStats()
   })
   // Push anything left over from a previous visit.
-  if (readQueue().length) schedule(2_000)
+  if (readQueue().length) scheduleOutbox(2_000)
 }

@@ -3,14 +3,13 @@
 // across devices and can't be replayed locally. Rules live in src/lib/xp.ts.
 import { createServerFn } from '@tanstack/react-start'
 import { env } from 'cloudflare:workers'
-import { authed } from './fns'
+import { authed, HttpError } from './fns'
 import {
   addDays,
   computeStreak,
   DEFAULT_DAILY_GOAL,
   EVENT_TYPES,
   levelFor,
-  summarizeDays,
   xpFor,
   type ClientEvent,
   type Difficulty,
@@ -20,14 +19,6 @@ import {
 } from '../lib/xp'
 
 export type { ClientEvent, EventType } from '../lib/xp'
-
-class HttpError extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
 
 const MAX_EVENTS = 200
 // D1 allows 100 bound parameters per statement.
@@ -106,88 +97,103 @@ interface ItemHistory {
   days: Set<string>
 }
 
+export type Awarded = { id: string; xp: number }
+
+export function cleanEvents(raw: unknown): ClientEvent[] {
+  if (!Array.isArray(raw) || raw.length > MAX_EVENTS) throw new HttpError(400, 'Bad request')
+  const now = Date.now()
+  return raw.map((e) => cleanEvent(e, now)).filter((e): e is ClientEvent => e !== null)
+}
+
+// Helpers take the database rather than using `env`, so this module stays
+// importable by the client bundle (which keeps only the server function stubs).
+// Reads what the server already knows about these events and their items,
+// prices each new event, and returns the inserts to run (in one batch with
+// whatever else the caller writes). The events_rollup trigger
+// (migrations/0004_stats_rollup.sql) keeps user_days in step with each insert.
+export async function eventStatements(db: D1Database, userId: string, events: ClientEvent[]): Promise<{ statements: D1PreparedStatement[]; awarded: Awarded[] }> {
+  if (!events.length) return { statements: [], awarded: [] }
+
+  const ids = [...new Set(events.map((e) => e.id))]
+  const keys = [...new Set(events.map((e) => e.itemKey).filter((k): k is string => !!k))]
+  const lookups = [
+    ...chunks(ids).map((c) => db.prepare(`SELECT id FROM events WHERE id IN (${placeholders(c.length)})`).bind(...c)),
+    ...chunks(keys).map((c) =>
+      db.prepare(
+        `SELECT item_key, type, day FROM events WHERE user_id = ? AND item_key IN (${placeholders(c.length)}) AND type IN ${HISTORY_TYPES}`,
+      ).bind(userId, ...c),
+    ),
+  ]
+  const results = await db.batch<Record<string, unknown>>(lookups)
+  const idChunks = chunks(ids).length
+  const known = new Set<string>()
+  const history = new Map<string, ItemHistory>()
+  const hist = (key: string) => {
+    let h = history.get(key)
+    if (!h) history.set(key, (h = { solved: false, revealed: false, read: false, days: new Set() }))
+    return h
+  }
+  const record = (type: EventType, key: string, day: string) => {
+    const h = hist(key)
+    if (type === 'solve') h.solved = true
+    if (type === 'reveal') h.revealed = true
+    if (type === 'read') h.read = true
+    if (type === 'solve' || type === 'review') h.days.add(day)
+  }
+  results.forEach((res, i) => {
+    for (const row of res.results) {
+      if (i < idChunks) known.add(row.id as string)
+      else record(row.type as EventType, row.item_key as string, row.day as string)
+    }
+  })
+
+  // In order, so earlier events in this batch shape the history of later ones.
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO events (id, user_id, at, day, type, item_key, difficulty, rating, on_time, count, score, xp)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  const inserts: D1PreparedStatement[] = []
+  const awarded: Awarded[] = []
+  for (const e of events) {
+    if (known.has(e.id)) continue
+    known.add(e.id)
+    const h = e.itemKey ? hist(e.itemKey) : undefined
+    const xp = xpFor(e, {
+      solvedBefore: h?.solved ?? false,
+      revealedBefore: h?.revealed ?? false,
+      solvedToday: h?.days.has(e.day) ?? false,
+      readBefore: h?.read ?? false,
+    })
+    if (e.itemKey) record(e.type, e.itemKey, e.day)
+    inserts.push(
+      insert.bind(
+        e.id,
+        userId,
+        e.at,
+        e.day,
+        e.type,
+        e.itemKey ?? null,
+        e.difficulty ?? null,
+        e.rating ?? null,
+        e.onTime === undefined ? null : e.onTime ? 1 : 0,
+        e.count ?? null,
+        e.score ?? null,
+        xp,
+      ),
+    )
+    awarded.push({ id: e.id, xp })
+  }
+  return { statements: inserts, awarded }
+}
+
+// Superseded by sendOutbox (src/server/outbox.ts); kept so tabs still running
+// the previous build can flush their queues. Remove after a release or two.
 export const logEvents = createServerFn({ method: 'POST' })
   .middleware([authed])
-  .validator((d: { events: ClientEvent[] }) => {
-    if (!d || !Array.isArray(d.events) || d.events.length > MAX_EVENTS) throw new HttpError(400, 'Bad request')
-    const now = Date.now()
-    return { events: d.events.map((e) => cleanEvent(e, now)).filter((e): e is ClientEvent => e !== null) }
-  })
-  .handler(async ({ data, context }): Promise<{ ok: true; awarded: { id: string; xp: number }[] }> => {
-    const userId = context.user.id
-    const events = data.events
-    if (!events.length) return { ok: true, awarded: [] }
-
-    const ids = [...new Set(events.map((e) => e.id))]
-    const keys = [...new Set(events.map((e) => e.itemKey).filter((k): k is string => !!k))]
-    const lookups = [
-      ...chunks(ids).map((c) => env.DB.prepare(`SELECT id FROM events WHERE id IN (${placeholders(c.length)})`).bind(...c)),
-      ...chunks(keys).map((c) =>
-        env.DB.prepare(
-          `SELECT item_key, type, day FROM events WHERE user_id = ? AND item_key IN (${placeholders(c.length)}) AND type IN ${HISTORY_TYPES}`,
-        ).bind(userId, ...c),
-      ),
-    ]
-    const results = await env.DB.batch<Record<string, unknown>>(lookups)
-    const idChunks = chunks(ids).length
-    const known = new Set<string>()
-    const history = new Map<string, ItemHistory>()
-    const hist = (key: string) => {
-      let h = history.get(key)
-      if (!h) history.set(key, (h = { solved: false, revealed: false, read: false, days: new Set() }))
-      return h
-    }
-    const record = (type: EventType, key: string, day: string) => {
-      const h = hist(key)
-      if (type === 'solve') h.solved = true
-      if (type === 'reveal') h.revealed = true
-      if (type === 'read') h.read = true
-      if (type === 'solve' || type === 'review') h.days.add(day)
-    }
-    results.forEach((res, i) => {
-      for (const row of res.results) {
-        if (i < idChunks) known.add(row.id as string)
-        else record(row.type as EventType, row.item_key as string, row.day as string)
-      }
-    })
-
-    // In order, so earlier events in this batch shape the history of later ones.
-    const insert = env.DB.prepare(
-      `INSERT OR IGNORE INTO events (id, user_id, at, day, type, item_key, difficulty, rating, on_time, count, score, xp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    const inserts: D1PreparedStatement[] = []
-    const awarded: { id: string; xp: number }[] = []
-    for (const e of events) {
-      if (known.has(e.id)) continue
-      known.add(e.id)
-      const h = e.itemKey ? hist(e.itemKey) : undefined
-      const xp = xpFor(e, {
-        solvedBefore: h?.solved ?? false,
-        revealedBefore: h?.revealed ?? false,
-        solvedToday: h?.days.has(e.day) ?? false,
-        readBefore: h?.read ?? false,
-      })
-      if (e.itemKey) record(e.type, e.itemKey, e.day)
-      inserts.push(
-        insert.bind(
-          e.id,
-          userId,
-          e.at,
-          e.day,
-          e.type,
-          e.itemKey ?? null,
-          e.difficulty ?? null,
-          e.rating ?? null,
-          e.onTime === undefined ? null : e.onTime ? 1 : 0,
-          e.count ?? null,
-          e.score ?? null,
-          xp,
-        ),
-      )
-      awarded.push({ id: e.id, xp })
-    }
-    if (inserts.length) await env.DB.batch(inserts)
+  .validator((d: { events: ClientEvent[] }) => ({ events: cleanEvents(d?.events) }))
+  .handler(async ({ data, context }): Promise<{ ok: true; awarded: Awarded[] }> => {
+    const { statements, awarded } = await eventStatements(env.DB, context.user.id, data.events)
+    if (statements.length) await env.DB.batch(statements)
     return { ok: true, awarded }
   })
 
@@ -214,65 +220,71 @@ export interface Stats {
   solvedKeys: string[] // distinct item keys with a solve event (for badges)
 }
 
+export interface StatsQuery {
+  today: string
+  weekStart: string
+}
+
+export function cleanStatsQuery(d: unknown): StatsQuery {
+  const q = d as Partial<StatsQuery> | null
+  if (!q || !isDay(q.today) || !isDay(q.weekStart)) throw new HttpError(400, 'Bad request')
+  return { today: q.today, weekStart: q.weekStart }
+}
+
+// Five reads, all bounded: per-day totals come from the user_days rollup (one
+// row per active day) instead of the whole event history.
+export function statsStatements(db: D1Database, userId: string, q: StatsQuery): D1PreparedStatement[] {
+  return [
+    db.prepare('SELECT daily_goal FROM user_settings WHERE user_id = ?').bind(userId),
+    db.prepare('SELECT day, xp, items FROM user_days WHERE user_id = ?').bind(userId),
+    db.prepare(
+      'SELECT type, item_key, difficulty, rating, on_time, count, score, day FROM events WHERE user_id = ? AND day >= ? ORDER BY at',
+    ).bind(userId, q.weekStart),
+    db.prepare("SELECT day, score, item_key FROM events WHERE user_id = ? AND type = 'mock' ORDER BY at DESC LIMIT 50").bind(userId),
+    db.prepare("SELECT DISTINCT item_key FROM events WHERE user_id = ? AND type = 'solve' AND item_key IS NOT NULL").bind(userId),
+  ]
+}
+
+export function buildStats(results: D1Result<Record<string, unknown>>[], q: StatsQuery): Stats {
+  const [settings, dayRows, week, mocks, solved] = results
+  const goal = (settings.results[0]?.daily_goal as number | undefined) ?? DEFAULT_DAILY_GOAL
+  const allDays: Stats['days'] = {}
+  for (const r of dayRows.results) allDays[r.day as string] = { xp: r.xp as number, items: r.items as number }
+  let xp = 0
+  const days: Stats['days'] = {}
+  const from = addDays(q.today, -(HEATMAP_DAYS - 1))
+  for (const [day, d] of Object.entries(allDays)) {
+    xp += d.xp
+    if (day >= from) days[day] = d
+  }
+  const todayTotals = allDays[q.today] ?? { xp: 0, items: 0 }
+
+  return {
+    xp,
+    level: levelFor(xp),
+    goal,
+    today: { ...todayTotals, goalMet: todayTotals.items >= goal },
+    days,
+    streak: computeStreak(allDays, goal, q.today),
+    week: week.results.map((r) => ({
+      type: r.type as EventType,
+      itemKey: (r.item_key as string | null) ?? null,
+      difficulty: (r.difficulty as string | null) ?? null,
+      rating: (r.rating as string | null) ?? null,
+      onTime: r.on_time === null || r.on_time === undefined ? null : !!r.on_time,
+      count: (r.count as number | null) ?? null,
+      score: (r.score as number | null) ?? null,
+      day: r.day as string,
+    })),
+    mocks: mocks.results.map((r) => ({ day: r.day as string, score: (r.score as number | null) ?? 0, itemKey: (r.item_key as string | null) ?? null })),
+    solvedKeys: solved.results.map((r) => r.item_key as string),
+  }
+}
+
 export const getStats = createServerFn({ method: 'GET' })
   .middleware([authed])
-  .validator((d: { today: string; weekStart: string }) => {
-    if (!d || !isDay(d.today) || !isDay(d.weekStart)) throw new HttpError(400, 'Bad request')
-    return { today: d.today, weekStart: d.weekStart }
-  })
-  .handler(async ({ data, context }): Promise<Stats> => {
-    const userId = context.user.id
-    const [settings, all, week, mocks, solved] = await env.DB.batch<Record<string, unknown>>([
-      env.DB.prepare('SELECT daily_goal FROM user_settings WHERE user_id = ?').bind(userId),
-      // Reveals carry no XP and no goal credit, so they can be skipped here.
-      env.DB.prepare("SELECT day, type, item_key, count, xp FROM events WHERE user_id = ? AND type != 'reveal' ORDER BY at").bind(userId),
-      env.DB.prepare(
-        'SELECT type, item_key, difficulty, rating, on_time, count, score, day FROM events WHERE user_id = ? AND day >= ? ORDER BY at',
-      ).bind(userId, data.weekStart),
-      env.DB.prepare("SELECT day, score, item_key FROM events WHERE user_id = ? AND type = 'mock' ORDER BY at DESC LIMIT 50").bind(userId),
-      env.DB.prepare("SELECT DISTINCT item_key FROM events WHERE user_id = ? AND type = 'solve' AND item_key IS NOT NULL").bind(userId),
-    ])
-
-    const goal = (settings.results[0]?.daily_goal as number | undefined) ?? DEFAULT_DAILY_GOAL
-    const allDays = summarizeDays(
-      all.results.map((r) => ({
-        day: r.day as string,
-        type: r.type as EventType,
-        itemKey: r.item_key as string | null,
-        count: r.count as number | null,
-        xp: r.xp as number,
-      })),
-    )
-    let xp = 0
-    const days: Stats['days'] = {}
-    const from = addDays(data.today, -(HEATMAP_DAYS - 1))
-    for (const [day, d] of Object.entries(allDays)) {
-      xp += d.xp
-      if (day >= from) days[day] = d
-    }
-    const todayTotals = allDays[data.today] ?? { xp: 0, items: 0 }
-
-    return {
-      xp,
-      level: levelFor(xp),
-      goal,
-      today: { ...todayTotals, goalMet: todayTotals.items >= goal },
-      days,
-      streak: computeStreak(allDays, goal, data.today),
-      week: week.results.map((r) => ({
-        type: r.type as EventType,
-        itemKey: (r.item_key as string | null) ?? null,
-        difficulty: (r.difficulty as string | null) ?? null,
-        rating: (r.rating as string | null) ?? null,
-        onTime: r.on_time === null || r.on_time === undefined ? null : !!r.on_time,
-        count: (r.count as number | null) ?? null,
-        score: (r.score as number | null) ?? null,
-        day: r.day as string,
-      })),
-      mocks: mocks.results.map((r) => ({ day: r.day as string, score: (r.score as number | null) ?? 0, itemKey: (r.item_key as string | null) ?? null })),
-      solvedKeys: solved.results.map((r) => r.item_key as string),
-    }
-  })
+  .validator((d: StatsQuery) => cleanStatsQuery(d))
+  .handler(async ({ data, context }): Promise<Stats> => buildStats(await env.DB.batch<Record<string, unknown>>(statsStatements(env.DB, context.user.id, data)), data))
 
 // ---------- Settings ----------
 

@@ -11,10 +11,14 @@ let loaded = false
 // Loads the bundled Monaco and points @monaco-editor/react at it. Must run
 // before any editor mounts, or the loader falls back to its CDN copy.
 export function ensureMonaco(): Promise<Monaco> {
-  ready ??= import('./monacoSetup').then((m) => {
-    loaded = true
-    return m.monaco
-  })
+  // Only effects call this, so the server never does; the SSR branch keeps
+  // Monaco (several MB) out of the Worker bundle.
+  ready ??= import.meta.env.SSR
+    ? new Promise<never>(() => {})
+    : import('./monacoSetup').then((m) => {
+        loaded = true
+        return m.monaco
+      })
   return ready
 }
 
