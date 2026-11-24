@@ -3,16 +3,19 @@
 // every item and by the Notes page. Supports [[wikilinks]] to other notes and
 // to problems.
 import { useNavigate } from '@tanstack/react-router'
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { cx } from '../components/ui'
-import { WikiLink } from '../editor/WikiLink'
-import { createFreeNote, keyForTarget, noteHref, resolveTarget, searchTargets } from '../lib/noteLinks'
+import { createFreeNote, keyForTarget, noteHref } from '../lib/noteLinks'
 import { editNote, pullNote, saveToGitHub, useNoteSyncState, useNotesConnection } from '../lib/notesRepo'
 import { useOnline } from '../lib/network'
 import { toast } from '../lib/toast'
 import { getNote } from './notes'
 
-const MarkdownEditor = lazy(() => import('../editor/MarkdownEditor').then((m) => ({ default: m.MarkdownEditor })))
+// Browser only: the server never renders it (`text` starts null), and the
+// SSR branch keeps TipTap out of the Worker bundle.
+const NoteMarkdown = lazy(() =>
+  import.meta.env.SSR ? new Promise<never>(() => {}) : import('./NoteMarkdown').then((m) => ({ default: m.NoteMarkdown })),
+)
 
 export function SaveButton({ noteKey }: { noteKey: string }) {
   const state = useNoteSyncState(noteKey)
@@ -71,33 +74,26 @@ export function NoteEditor({
     }
   }, [noteKey, connected, fallback])
 
-  // One extension instance per note editor; options read live data on use.
-  const extra = useMemo(
-    () => [
-      WikiLink.configure({
-        resolve: resolveTarget,
-        search: searchTargets,
-        open: (target, exists) => {
-          let key = keyForTarget(target)
-          if (!exists) {
-            const made = createFreeNote(target)
-            if ('error' in made) {
-              toast("Couldn't create that note", { tone: 'warn', detail: made.error })
-              return
-            }
-            key = made.key
-          }
-          if (key) void navigate({ href: noteHref(key) })
-        },
-      }),
-    ],
+  const openLink = useCallback(
+    (target: string, exists: boolean) => {
+      let key = keyForTarget(target)
+      if (!exists) {
+        const made = createFreeNote(target)
+        if ('error' in made) {
+          toast("Couldn't create that note", { tone: 'warn', detail: made.error })
+          return
+        }
+        key = made.key
+      }
+      if (key) void navigate({ href: noteHref(key) })
+    },
     [navigate],
   )
 
   if (text === null) return <div className={cx('min-h-48 rounded-md border border-rule bg-raised', className)} />
   return (
     <Suspense fallback={<div className={cx('min-h-48 rounded-md border border-rule bg-raised', className)} />}>
-      <MarkdownEditor
+      <NoteMarkdown
         key={noteKey}
         value={text}
         variant="notes"
@@ -106,7 +102,7 @@ export function NoteEditor({
         onChange={(md) => editNote(noteKey, md)}
         onSave={() => void saveToGitHub(noteKey)}
         actions={<SaveButton noteKey={noteKey} />}
-        extra={extra}
+        onOpenLink={openLink}
         className={className}
         flush={flush}
         header={header}

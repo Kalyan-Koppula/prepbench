@@ -1,11 +1,11 @@
 // Keeps the localStorage stores and D1 in step. Stores register themselves;
-// every local write queues a row, and rows are pushed in small batches. On
-// sign-in the server copy is pulled and applied, and anything only known
-// locally is pushed up.
+// every local write queues a row, and the outbox (./outbox.ts) sends rows in
+// batches together with activity events. On sign-in the server copy is pulled
+// and applied, and anything only known locally is pushed up.
 import { clearEventsQueue } from './events'
 import { clearLocalNotes } from '../items/notes'
-import { isNetworkError, markReachable } from './network'
-import { deleteProgress, pullProgress, pushProgress, type Json, type ProgressRow } from '../server/fns'
+import { cancelOutbox, scheduleOutbox, setRowSource } from './outbox'
+import { deleteProgress, pullProgress, type Json, type ProgressRow } from '../server/fns'
 
 export type Kind = 'dsa' | 'question' | 'primitive' | 'checklist' | 'mock' | 'quiz' | 'exercise' | 'fe' | 'review'
 
@@ -26,8 +26,6 @@ const stores = new Map<Kind, SyncStore>()
 const pending = new Map<string, ProgressRow>()
 const rowKey = (kind: string, key: string) => `${kind}\u0000${key}`
 let activeUser: string | null = null
-let timer: ReturnType<typeof setTimeout> | undefined
-let flushing = false
 
 export function registerStore(store: SyncStore) {
   stores.set(store.kind, store)
@@ -55,7 +53,7 @@ function loadPending() {
 export function queuePush(kind: Kind, key: string, data: unknown, updatedAt = Date.now()) {
   pending.set(rowKey(kind, key), { kind, key, data: data as Json, updated_at: updatedAt })
   savePending()
-  schedule(600)
+  scheduleOutbox()
 }
 
 export function queueDelete(kind: Kind, key: string) {
@@ -64,31 +62,17 @@ export function queueDelete(kind: Kind, key: string) {
   if (activeUser) deleteProgress({ data: { kind, key } }).catch(() => {})
 }
 
-function schedule(ms: number) {
-  clearTimeout(timer)
-  timer = setTimeout(flush, ms)
-}
-
-async function flush() {
-  if (!activeUser || flushing || pending.size === 0) return
-  flushing = true
-  const rows = [...pending.values()]
-  try {
-    await pushProgress({ data: { rows } })
-    markReachable(true)
+setRowSource({
+  take: (max) => (activeUser ? [...pending.values()].slice(0, max) : []),
+  sent: (rows) => {
+    // A row edited again while this send was in flight stays queued.
     for (const r of rows) {
       const k = rowKey(r.kind, r.key)
       if (pending.get(k) === r) pending.delete(k)
     }
-    savePending()
-  } catch (err) {
-    if (isNetworkError(err)) markReachable(false)
-    schedule(15_000)
-  } finally {
-    flushing = false
-    if (pending.size) schedule(600)
-  }
-}
+    if (rows.length) savePending()
+  },
+})
 
 export async function startSync(userId: string) {
   activeUser = userId
@@ -123,12 +107,12 @@ export async function startSync(userId: string) {
   } catch {
     // Offline or signed out; local data keeps working and syncs later.
   }
-  schedule(0)
+  scheduleOutbox(0)
 }
 
 export function stopSync() {
   activeUser = null
-  clearTimeout(timer)
+  cancelOutbox()
 }
 
 export function clearLocalProgress() {
@@ -151,10 +135,4 @@ export function clearLocalProgress() {
   }
 }
 
-if (typeof window !== 'undefined') {
-  loadPending()
-  window.addEventListener('online', () => schedule(0))
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flush()
-  })
-}
+if (typeof window !== 'undefined') loadPending()

@@ -13,7 +13,7 @@ const PROGRESS_KINDS = new Set(['dsa', 'question', 'primitive', 'checklist', 'mo
 // Notes are never stored here: they go to the user's own GitHub repo.
 const MAX_ROW_BYTES = 200_000
 
-class HttpError extends Error {
+export class HttpError extends Error {
   status: number
   constructor(status: number, message: string) {
     super(message)
@@ -76,27 +76,47 @@ export const pullProgress = createServerFn({ method: 'GET' })
     return results.map((r) => ({ ...r, data: JSON.parse(r.data) as Json }))
   })
 
+// Shared with sendOutbox (src/server/outbox.ts), which carries progress rows
+// and events in one request.
+// A validated row, with `data` serialized for storage.
+export interface CleanRow {
+  kind: string
+  key: string
+  data: string
+  updated_at: number
+}
+
+export function cleanRows(rows: unknown): CleanRow[] {
+  if (!Array.isArray(rows) || rows.length > 500) throw new HttpError(400, 'Bad request')
+  return rows.map((r: ProgressRow) => {
+    if (!r || !PROGRESS_KINDS.has(r.kind) || typeof r.key !== 'string' || r.key.length > 200) throw new HttpError(400, 'Bad progress row')
+    const data = JSON.stringify(r.data ?? null)
+    if (data.length > MAX_ROW_BYTES) throw new HttpError(413, `Progress for ${r.key} is too large`)
+    return { kind: r.kind, key: r.key, data, updated_at: Number(r.updated_at) || Date.now() }
+  })
+}
+
+// Upserts that keep the newest copy of each row.
+// Takes the database rather than importing `env`, so this module stays
+// importable by the client bundle (which only keeps the server function stubs).
+export function progressStatements(db: D1Database, userId: string, rows: CleanRow[]): D1PreparedStatement[] {
+  if (!rows.length) return []
+  const stmt = db.prepare(
+    `INSERT INTO progress (user_id, kind, key, data, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (user_id, kind, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+     WHERE excluded.updated_at >= progress.updated_at`,
+  )
+  return rows.map((r) => stmt.bind(userId, r.kind, r.key, r.data, r.updated_at))
+}
+
+// Superseded by sendOutbox; kept so tabs still running the previous build can
+// flush their queues. Remove after a release or two.
 export const pushProgress = createServerFn({ method: 'POST' })
   .middleware([authed])
-  .validator((d: { rows: ProgressRow[] }) => {
-    if (!Array.isArray(d.rows) || d.rows.length > 500) throw new HttpError(400, 'Bad request')
-    return {
-      rows: d.rows.map((r) => {
-        if (!PROGRESS_KINDS.has(r.kind) || typeof r.key !== 'string' || r.key.length > 200) throw new HttpError(400, 'Bad progress row')
-        const data = JSON.stringify(r.data ?? null)
-        if (data.length > MAX_ROW_BYTES) throw new HttpError(413, `Progress for ${r.key} is too large`)
-        return { kind: r.kind, key: r.key, data, updated_at: Number(r.updated_at) || Date.now() }
-      }),
-    }
-  })
+  .validator((d: { rows: ProgressRow[] }) => ({ rows: cleanRows(d?.rows) }))
   .handler(async ({ data, context }) => {
-    if (!data.rows.length) return { ok: true }
-    const stmt = env.DB.prepare(
-      `INSERT INTO progress (user_id, kind, key, data, updated_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, kind, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-       WHERE excluded.updated_at >= progress.updated_at`,
-    )
-    await env.DB.batch(data.rows.map((r) => stmt.bind(context.user.id, r.kind, r.key, r.data, r.updated_at)))
+    const stmts = progressStatements(env.DB, context.user.id, data.rows)
+    if (stmts.length) await env.DB.batch(stmts)
     return { ok: true }
   })
 

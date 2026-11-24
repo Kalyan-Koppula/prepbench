@@ -22,13 +22,16 @@
     "NOTES_APP_CLIENT_ID": "Iv23lijn8wFkLS3vfBjR"
   },
   // Pages and server functions go through src/server.ts first so pages are
-  // only served to signed-in users. Hashed build assets, icons and the
-  // service worker are public and skip the Worker: that keeps a fresh offline
-  // install (~800 files) from spending Worker requests.
+  // only served to signed-in users. Hashed build assets, icons, the service
+  // worker and robots.txt are public and skip the Worker: that keeps a fresh
+  // offline install (~800 files) and crawlers from spending Worker requests.
+  // An excluded path only skips the Worker if the file exists.
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/assets/*", "!/icons/*", "!/favicon.svg", "!/icons.svg", "!/sw.js", "!/manifest.webmanifest"]
+    "run_worker_first": ["/*", "!/assets/*", "!/icons/*", "!/favicon.svg", "!/icons.svg", "!/sw.js", "!/manifest.webmanifest", "!/robots.txt"]
   },
+  // Daily at 03:17 UTC: purge expired sessions (scheduled() in src/server.ts).
+  "triggers": { "crons": ["17 3 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

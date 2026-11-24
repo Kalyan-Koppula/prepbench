@@ -3,8 +3,7 @@
 // in this browser (which mirror the GitHub repo once synced).
 import { listNotes } from '../items/notes'
 import { allItems, getItem, itemRoute, KIND_LABEL } from '../items/registry'
-import type { LinkTarget } from '../editor/WikiLink'
-import { linksIn } from '../editor/WikiLink'
+import { linksIn, type LinkTarget } from '../editor/wikiSyntax'
 import { checkNoteName, FREE, freeNoteName, isFreeNote, notePath, startNote, unsavedKeys } from './notesRepo'
 
 export function noteTitle(key: string) {

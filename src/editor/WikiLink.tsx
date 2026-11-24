@@ -10,12 +10,9 @@ import { NodeViewWrapper, ReactNodeViewRenderer, ReactRenderer, type ReactNodeVi
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { cx } from '../components/ui'
+import type { LinkTarget } from './wikiSyntax'
 
-export interface LinkTarget {
-  target: string // what goes inside [[ ]]
-  title: string
-  kind: string // "Note", "DSA", …
-}
+export type { LinkTarget } from './wikiSyntax'
 
 export interface WikiLinkOptions {
   // What a target points at (null: nothing yet).
@@ -209,9 +206,3 @@ export const WikiLink = Node.create<WikiLinkOptions>({
   },
 })
 
-// Targets of every [[link]] in a Markdown string.
-export function linksIn(markdown: string): string[] {
-  const out: string[] = []
-  for (const m of markdown.matchAll(/\[\[([^\]|\n]+)(?:\|[^\]\n]+)?\]\]/g)) out.push(m[1].trim())
-  return out
-}
