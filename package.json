@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && bun scripts/pwa/build-sw.ts",
+    "build": "vite build && bun scripts/seo/check-pages.ts && bun scripts/seo/sitemap.ts && bun scripts/pwa/build-sw.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "oxlint",

@@ -51,9 +51,10 @@ const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css',
 // ---------- Types written to src/generated ----------
 
 import { createHash } from 'node:crypto'
+import { primitives } from '../../src/content/primitives.ts'
 import { questions as uiQuestions } from '../../src/content/questions.ts'
 import { buildFrontend, type FrontendBuild } from './frontend.ts'
-import type { ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, Plan, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
+import type { Access, ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, Plan, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
 export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
 
 // ---------- Markdown ----------
@@ -391,6 +392,7 @@ function tocFrom(html: string) {
 
 export interface BuildResult {
   manifest: Manifest
+  exercises: Exercise[]
   patternArticles: Record<string, string> // pattern id -> cheat sheet html
   problems: ProblemData[]
   articles: ArticleData[]
@@ -628,28 +630,120 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     tracks,
     articles: articles.map(({ slug, title, track, order, summary, readMinutes }) => ({ slug, title, track, order, summary, readMinutes })),
     quizDecks: quizDecks.map(({ cards: _cards, ...meta }) => meta),
-    exercises,
+    exercises: exercises.map(({ id, module, title, path, test }) => ({ id, module, title, path, test })),
     frontend: frontend.manifest,
     ui: uiQuestions.map(({ id, title, difficulty, category }) => ({ id, title, difficulty, category })),
+    primitives: primitives.map(({ id, name }) => ({ id, name })),
     plans: allPlans,
   }
-  return { manifest, patternArticles, problems, articles, quizDecks, frontend, errors: report.errors, warnings: report.warnings }
+  return { manifest, exercises, patternArticles, problems, articles, quizDecks, frontend, errors: report.errors, warnings: report.warnings }
+}
+
+// ---------- Access: the free sample and locked previews ----------
+// The first FREE_PER_COLLECTION items of every collection (a DSA pattern, a JS
+// or output category, an article track, a Java module, …) are free: their
+// full JSON goes in the public bundle and their pages are indexable. Every
+// other item gets a preview in the public bundle (list metadata, the first
+// paragraph, and the path of its full version) and its full JSON is written
+// under _locked/, which the Vite plugin emits to /_c/ behind the Worker.
+export const FREE_PER_COLLECTION = 2
+
+function firstOfEach<T>(items: T[], group: (item: T) => string, n = FREE_PER_COLLECTION): T[] {
+  const seen = new Map<string, number>()
+  return items.filter((item) => {
+    const g = group(item)
+    const count = seen.get(g) ?? 0
+    seen.set(g, count + 1)
+    return count < n
+  })
+}
+
+const firstParagraph = (html: string) => html.match(/<p>[\s\S]*?<\/p>/)?.[0] ?? ''
+const textParagraph = (s: string) => (s.trim() ? `<p>${escapeHtml(s.trim())}</p>` : '')
+
+export function freeKeys(result: BuildResult): Set<string> {
+  const m = result.manifest
+  const f = m.frontend
+  const tracks = new Map(m.tracks.map((t) => [t.id, t]))
+  return new Set([
+    ...firstOfEach(m.problems, (p) => p.pattern).map((p) => `dsa:${p.slug}`),
+    ...m.patterns.slice(0, FREE_PER_COLLECTION).map((p) => `pattern:${p.id}`),
+    ...firstOfEach(f.jsQuestions, (q) => q.category).map((q) => `js:${q.slug}`),
+    ...firstOfEach(f.outputQuestions, (q) => q.category).map((q) => `output:${q.slug}`),
+    ...f.hooks.slice(0, FREE_PER_COLLECTION).map((q) => `hook:${q.slug}`),
+    ...f.typeChallenges.slice(0, FREE_PER_COLLECTION).map((q) => `type:${q.slug}`),
+    ...m.ui.slice(0, FREE_PER_COLLECTION).map((q) => `ui:${q.id}`),
+    ...firstOfEach(m.exercises, (e) => e.module).map((e) => `java:${e.id}`),
+    ...firstOfEach(
+      m.articles.filter((a) => tracks.has(a.track)),
+      (a) => a.track,
+    ).map((a) => `article:${a.slug}`),
+    ...m.quizDecks.slice(0, FREE_PER_COLLECTION).map((d) => `deck:${d.id}`),
+    ...m.primitives.slice(0, FREE_PER_COLLECTION).map((p) => `primitive:${p.id}`),
+  ])
 }
 
 export function writeGenerated(outDir: string, result: BuildResult) {
   rmSync(outDir, { recursive: true, force: true })
-  mkdirSync(join(outDir, 'problems'), { recursive: true })
-  mkdirSync(join(outDir, 'articles'), { recursive: true })
-  mkdirSync(join(outDir, 'patterns'), { recursive: true })
-  mkdirSync(join(outDir, 'quiz'), { recursive: true })
-  for (const kind of ['js', 'output', 'hooks', 'types'] as const) {
-    mkdirSync(join(outDir, kind), { recursive: true })
-    for (const item of result.frontend[kind]) writeFileSync(join(outDir, kind, `${item.slug}.json`), JSON.stringify(item))
+  const free = freeKeys(result)
+  const lockedPaths: string[] = []
+  const write = (path: string, data: unknown) => {
+    mkdirSync(join(outDir, path, '..'), { recursive: true })
+    writeFileSync(join(outDir, path), JSON.stringify(data))
   }
-  for (const d of result.quizDecks) writeFileSync(join(outDir, 'quiz', `${d.id}.json`), JSON.stringify(d))
-  writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(result.manifest))
-  for (const [id, html] of Object.entries(result.patternArticles))
-    writeFileSync(join(outDir, 'patterns', `${id}.json`), JSON.stringify({ id, html }))
-  for (const p of result.problems) writeFileSync(join(outDir, 'problems', `${p.slug}.json`), JSON.stringify(p))
-  for (const a of result.articles) writeFileSync(join(outDir, 'articles', `${a.slug}.json`), JSON.stringify(a))
+  // Free: the full item in the public bundle. Locked: a preview there, and
+  // the full item under _locked/ with a content hash in its name.
+  const item = (key: string, dir: string, id: string, page: string, full: unknown, meta: object, introHtml: string) => {
+    if (free.has(key)) return write(`${dir}/${id}.json`, full)
+    const json = JSON.stringify(full)
+    const file = `${dir}/${id}.${createHash('sha256').update(json).digest('hex').slice(0, 10)}.json`
+    write(`_locked/${file}`, full)
+    write(`${dir}/${id}.json`, { ...meta, locked: true, introHtml, full: `/_c/${file}` })
+    lockedPaths.push(page)
+  }
+
+  const m = result.manifest
+  const metaOf = <T extends { slug?: string; id?: string }>(list: T[]) => new Map(list.map((x) => [(x.slug ?? x.id)!, x]))
+  const problemMeta = metaOf(m.problems)
+  for (const p of result.problems) item(`dsa:${p.slug}`, 'problems', p.slug, `/problems/${p.slug}`, p, problemMeta.get(p.slug)!, firstParagraph(p.statementHtml))
+  for (const [id, html] of Object.entries(result.patternArticles)) item(`pattern:${id}`, 'patterns', id, `/problems/patterns/${id}`, { id, html }, { id }, firstParagraph(html))
+  const articleMeta = metaOf(m.articles)
+  for (const a of result.articles) item(`article:${a.slug}`, 'articles', a.slug, `/read/${a.slug}`, a, articleMeta.get(a.slug)!, firstParagraph(a.html))
+  for (const d of result.quizDecks) {
+    const { cards: _cards, ...meta } = d
+    item(`deck:${d.id}`, 'quiz', d.id, `/quiz/${d.id}`, d, meta, '')
+  }
+  const fe = m.frontend
+  const feKinds = [
+    ['js', 'js', '/frontend/js', metaOf(fe.jsQuestions)],
+    ['output', 'output', '/frontend/output', metaOf(fe.outputQuestions)],
+    ['hooks', 'hook', '/frontend/hooks', metaOf(fe.hooks)],
+    ['types', 'type', '/frontend/types', metaOf(fe.typeChallenges)],
+  ] as const
+  for (const [dir, kind, route, meta] of feKinds) {
+    for (const q of result.frontend[dir]) {
+      const intro = 'statementHtml' in q ? firstParagraph(q.statementHtml) : ''
+      item(`${kind}:${q.slug}`, dir, q.slug, `${route}/${q.slug}`, q, meta.get(q.slug)!, intro)
+    }
+  }
+  const uiMeta = metaOf(m.ui)
+  for (const q of uiQuestions) item(`ui:${q.id}`, 'ui', q.id, `/frontend/questions/${q.id}`, q, uiMeta.get(q.id)!, textParagraph(q.problem))
+  const exMeta = metaOf(m.exercises)
+  for (const e of result.exercises) item(`java:${e.id}`, 'java', e.id, `/java/exercises/${e.id}`, e, exMeta.get(e.id)!, textParagraph(e.goal))
+
+  // Primitives are one page: the free ones in full, the rest by name and
+  // definition, and the whole set behind /_c/ for approved accounts.
+  const all = JSON.stringify(primitives)
+  const allFile = `primitives/all.${createHash('sha256').update(all).digest('hex').slice(0, 10)}.json`
+  write(`_locked/${allFile}`, primitives)
+  write('primitives.json', {
+    full: `/_c/${allFile}`,
+    items: primitives.map((p) => (free.has(`primitive:${p.id}`) ? p : { id: p.id, name: p.name, definition: p.definition, locked: true })),
+  })
+  lockedPaths.push('/frontend/primitives')
+
+  write('manifest.json', m)
+  const access: Access = { free: [...free].sort() }
+  write('access.json', access)
+  write('locked-pages.json', lockedPaths.sort())
 }

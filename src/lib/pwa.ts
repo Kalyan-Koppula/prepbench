@@ -84,11 +84,22 @@ export function takeOfflinePath(): string | null {
   }
 }
 
-// Signing out drops the cached pages (the worker keeps the public assets).
+// Approved accounts: ask the worker to save every locked item's full version
+// (/_c/) for offline use. It only fetches what it doesn't have yet, and starts
+// a little after load so it doesn't compete with the page itself.
+export function cacheFullContent() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  setTimeout(() => {
+    void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'CACHE_FULL' })).catch(() => {})
+  }, 10_000)
+}
+
+// Signing out drops the cached pages and the locked content (the worker keeps
+// the public assets).
 export async function clearOfflinePages() {
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_PAGES' })
-    for (const key of await caches.keys()) if (key.startsWith('prepbench-pages-')) await caches.delete(key)
+    for (const key of await caches.keys()) if (key.startsWith('prepbench-pages-') || key === 'prepbench-full') await caches.delete(key)
   } catch {
     // No Cache API (e.g. insecure context); nothing to clear.
   }

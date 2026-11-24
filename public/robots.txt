@@ -1,2 +1,12 @@
 User-agent: *
-Disallow: /
+Disallow: /_c/
+Disallow: /_serverFn/
+Disallow: /auth/
+Disallow: /login
+Disallow: /account
+Disallow: /admin
+Disallow: /notes
+Disallow: /review
+Disallow: /mock/session
+
+Sitemap: https://prepbench.testkalyan007.workers.dev/sitemap.xml

@@ -4,7 +4,7 @@ import { ItemNavBar } from '../items/ItemNav'
 import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, cx, Kbd, Spinner } from '../components/ui'
-import { loadQuizDeck, manifest } from '../lib/content'
+import { fullOnly, loadQuizDeck, manifest } from '../lib/content'
 import type { QuizCard, QuizDeckData } from '../lib/contentTypes'
 import { CARD_LADDER, getCard, isLearned, rateCard, useQuizProgress, type CardRating } from '../lib/quiz'
 
@@ -212,7 +212,7 @@ export function ReviewAllPage({ section }: { section?: QuizSection }) {
   useEffect(() => {
     let live = true
     const wanted = manifest.quizDecks.filter((d) => !section || sectionOfDeck(d.id) === section)
-    Promise.all(wanted.map((d) => loadQuizDeck(d.id))).then((ds) => live && setDecks(ds.filter((d): d is QuizDeckData => !!d)))
+    Promise.all(wanted.map((d) => fullOnly(loadQuizDeck(d.id)))).then((ds) => live && setDecks(ds.filter((d): d is QuizDeckData => !!d)))
     return () => {
       live = false
     }

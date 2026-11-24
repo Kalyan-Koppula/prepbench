@@ -57,7 +57,7 @@ export default function Login() {
           Continue with GitHub
         </a>
         <p className="mt-4 text-xs text-faint">
-          New here? Signing in creates your account. You can use everything right away; an admin approves accounts before progress is saved to the server.
+          New here? Signing in creates your account. An admin approves new accounts; until then you can use the free sample, and your progress stays in this browser.
         </p>
       </div>
     </div>

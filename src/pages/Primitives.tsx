@@ -2,7 +2,9 @@ import { ClientOnly } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import CodeBlock from '../components/CodeBlock'
 import ExerciseWorkspace, { type Exercise } from '../components/ExerciseWorkspace'
-import { primitives, type Primitive, type PrimitiveNote } from '../content/primitives'
+import type { Primitive, PrimitiveNote } from '../content/primitives'
+import type { LockedPrimitive } from '../lib/content'
+import { LockedPreview } from '../items/LockedPreview'
 import { primitiveProgress, type ProgressStatus, type ProgressStore } from '../lib/progress'
 
 const statusLabel: Record<ProgressStatus, string> = {
@@ -131,7 +133,9 @@ function PrimitiveExercise({ primitive }: { primitive: Primitive }) {
   )
 }
 
-export default function Primitives() {
+export default function Primitives({ items }: { items: (Primitive | LockedPrimitive)[] }) {
+  const locked = items.filter((p): p is LockedPrimitive => 'locked' in p)
+  const primitives = items.filter((p): p is Primitive => !('locked' in p))
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
       <h1 className="text-2xl font-semibold text-ink">Primitives Refresher</h1>
@@ -187,6 +191,18 @@ export default function Primitives() {
           </section>
         ))}
       </div>
+      {locked.length > 0 && (
+        <LockedPreview title={`${locked.length} more primitives`}>
+          <ul className="mt-4 space-y-2 text-sm">
+            {locked.map((p) => (
+              <li key={p.id} id={p.id}>
+                <span className="font-medium text-ink">{p.name}</span>
+                {p.definition && <span className="text-graphite"> · {p.definition}</span>}
+              </li>
+            ))}
+          </ul>
+        </LockedPreview>
+      )}
     </div>
   )
 }

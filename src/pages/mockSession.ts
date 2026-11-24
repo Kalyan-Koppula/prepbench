@@ -2,7 +2,9 @@ import { emitActivity } from '../items/activity'
 import { useSyncExternalStore } from 'react'
 import { queuePush, registerStore } from '../lib/sync'
 import { getRecord } from '../dsa/progress'
-import { manifest } from '../lib/content'
+import { freeKeys, manifest } from '../lib/content'
+import { readProfileCookie } from '../lib/profile'
+import { hasFullAccess } from '../server/auth'
 import type { Difficulty, ProblemMeta } from '../lib/contentTypes'
 
 export type Mix = 'easy-medium' | 'medium' | 'medium-hard'
@@ -105,7 +107,9 @@ function shuffle<T>(arr: T[]) {
 // Prefers problems never opened, then attempted-but-unsolved, then anything;
 // avoids two problems from the same pattern.
 function pick(opts: MockOptions): string[] {
-  const pool = manifest.problems.filter((p) => !opts.list || p.lists.includes(opts.list))
+  // Without full access, only the free sample can be opened.
+  const full = hasFullAccess(readProfileCookie())
+  const pool = manifest.problems.filter((p) => (!opts.list || p.lists.includes(opts.list)) && (full || freeKeys.has(`dsa:${p.slug}`)))
   const rank = (p: ProblemMeta) => {
     const r = getRecord(p.slug)
     return !r ? 0 : r.status !== 'solved' ? 1 : 2
