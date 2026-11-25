@@ -1,5 +1,6 @@
 // Writes dist/client/sw.js from scripts/pwa/sw.template.js with the list of
-// files to precache. Runs after `vite build` (see the build script).
+// files to save when someone turns on offline use. Runs after `vite build`
+// (see the build script).
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -39,8 +40,8 @@ const pages = [
     .map((p) => `/${p}`),
 ].sort()
 
-// Full versions of locked items (content-hashed names). Not precached: the
-// worker fetches them when an approved account asks (CACHE_FULL).
+// Full versions of locked items (content-hashed names). Saved only when an
+// approved account turns on offline use.
 const full = all.map(toUrl).filter((u) => u.startsWith('/_c/')).sort()
 
 // The version changes whenever any precached byte (or the locked set) does.
@@ -54,8 +55,12 @@ const template = readFileSync(join(root, 'scripts/pwa/sw.template.js'), 'utf8')
 hash.update(template)
 const version = hash.digest('hex').slice(0, 12)
 
-const manifest = JSON.stringify({ version, assets, files, pages, full })
+// Download sizes shown before someone opts in to offline use (uncompressed).
+const size = (urls: string[]) => urls.reduce((n, u) => n + statSync(join(client, u)).size, 0)
+const bytes = { app: size(assets), full: size(full) }
+
+const manifest = JSON.stringify({ version, assets, files, pages, full, bytes })
 writeFileSync(join(client, 'sw.js'), template.replace('self.__PB_MANIFEST__', manifest))
 
-const bytes = assets.reduce((n, u) => n + statSync(join(client, u)).size, 0)
-console.log(`sw.js ${version}: ${assets.length} assets (${(bytes / 1048576).toFixed(1)} MB), ${files.length} files, ${pages.length} pages, ${full.length} locked items`)
+const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`
+console.log(`sw.js ${version}: ${assets.length} assets (${mb(bytes.app)}), ${files.length} files, ${pages.length} pages, ${full.length} locked items (${mb(bytes.full)}); saved on opt-in`)

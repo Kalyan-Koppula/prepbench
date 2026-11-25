@@ -6,7 +6,7 @@ import { setActivitySink } from '../items/activity'
 import { setEventsServerEnabled, track } from './events'
 import { isOnline, subscribeOnline } from './network'
 import { requireOnline } from './offline'
-import { cacheFullContent, clearOfflinePages } from './pwa'
+import { clearOfflinePages, topUpOffline } from './pwa'
 import { clearLocalProgress, startSync, stopSync } from './sync'
 
 export { readProfileCookie } from './profile'
@@ -37,10 +37,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Activity is recorded for everyone, signed in or not; it stays in this
     // browser and goes up once the account is approved.
     setActivitySink(track)
+    // Offline use is opt-in; when it's on, fetch whatever the saved copy lacks
+    // (locked items only for approved accounts).
+    topUpOffline(u?.status === 'active')
     if (!u || u.status !== 'active') return
     setEventsServerEnabled(true)
-    // Keep every locked item on this device for offline use.
-    cacheFullContent()
     let syncing = false
     const begin = () => {
       if (syncing || !isOnline()) return

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AppearancePanel } from '../components/AppearancePanel'
 import Backup from '../components/Backup'
+import OfflineSettings from '../components/OfflineSettings'
 import { useOnline } from '../lib/network'
 import { ConnectLink } from '../items/NotesPane'
 import { disconnectNotes, NEW_REPO_URL, useNotesConnection } from '../lib/notesRepo'
@@ -170,6 +171,8 @@ export default function Account() {
       </section>
 
       <NotesSettings />
+
+      <OfflineSettings />
 
       <div className="max-w-md">
         <Backup />
