@@ -20,6 +20,7 @@ import {
 } from './progress'
 import { runInWorker, type RunHandle } from './runner'
 import type { CaseResult } from './runnerTypes'
+import { confirmDialog } from '../lib/dialog'
 
 const CodeEditor = lazy(() => import('./CodeEditor'))
 
@@ -629,8 +630,8 @@ export default function Workspace({ problem, mock = false, onAccepted, banner }:
     setCode(getRecord(problem.slug)?.code?.[next] ?? problem.starter[next])
   }
 
-  const resetCode = () => {
-    if (!confirm('Replace your code with the starter template?')) return
+  const resetCode = async () => {
+    if (!(await confirmDialog({ title: 'Replace your code with the starter template?', body: 'What you have written for this language is replaced.', confirmLabel: 'Replace', danger: true }))) return
     onCodeChange(problem.starter[lang])
   }
 

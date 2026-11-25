@@ -7,6 +7,7 @@ import { fullOnly, LIST_LABELS, loadProblem, problemsBySlug } from '../lib/conte
 import { formatShortDate } from '../lib/dates'
 import type { ProblemData } from '../lib/contentTypes'
 import { clearMock, endMock, markMockSolved, mockHistory, setMockIndex, startMock, useMockSession, type Mix, type MockSession } from './mockSession'
+import { confirmDialog } from '../lib/dialog'
 
 // Mock sessions pick problems on the client, so the problem is loaded here
 // rather than by a route loader.
@@ -200,7 +201,7 @@ export function MockSessionPage() {
         <Button
           size="sm"
           onClick={() => {
-            if (confirm('End the interview now?')) endMock()
+            void confirmDialog({ title: 'End the interview now?', body: 'Your answers so far are scored.', confirmLabel: 'End interview' }).then((ok) => ok && endMock())
           }}
         >
           End interview

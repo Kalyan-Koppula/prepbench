@@ -7,6 +7,7 @@ import { runJsInWorker, type JsRunState } from './jsRunner'
 import { revealSolution, SolvedPanel } from '../items/ItemNav'
 import { NotesPane } from '../items/NotesPane'
 import { useReviews } from '../items/review'
+import { confirmDialog } from '../lib/dialog'
 
 const CodeEditor = lazy(() => import('../dsa/CodeEditor'))
 type Lang = 'js' | 'ts'
@@ -217,7 +218,7 @@ export default function JsWorkspace({ q, mock = false, banner, onSolved }: { q: 
           size="sm"
           variant="ghost"
           onClick={() => {
-            if (confirm('Replace your code with the starter?')) onChange(q.starter[lang])
+            void confirmDialog({ title: 'Replace your code with the starter?', body: 'What you have written here is replaced.', confirmLabel: 'Replace', danger: true }).then((ok) => ok && onChange(q.starter[lang]))
           }}
         >
           Reset

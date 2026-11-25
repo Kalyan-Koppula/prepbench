@@ -13,6 +13,7 @@ import { useOnline } from '../lib/network'
 import { backlinks, createFreeNote, freeNoteKeys, noteHref, noteTitle } from '../lib/noteLinks'
 import { checkNoteName, deleteNote, FREE, freeNoteName, isFreeNote, notePath, renameNote, saveAllToGitHub, syncNotes, useNotesConnection, useUnsavedNotes } from '../lib/notesRepo'
 import { toast } from '../lib/toast'
+import { confirmDialog, promptDialog } from '../lib/dialog'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'dsa', label: 'DSA' },
@@ -241,8 +242,18 @@ export default function MyNotes({ selected }: { selected?: string }) {
   const items = keys.filter((k) => !isFreeNote(k) && match(k))
   const tree = useMemo(() => buildTree(free), [free.join('\n')])
 
-  const newNote = (prefix = '') => {
-    const name = prompt('Note name (use / for folders, e.g. "graphs/Dijkstra"):', prefix)
+  const newNote = async (prefix = '') => {
+    const name = await promptDialog({
+      title: 'New note',
+      label: 'Name (use / for folders)',
+      placeholder: 'graphs/Dijkstra',
+      defaultValue: prefix,
+      confirmLabel: 'Create',
+      validate: (v) => {
+        const checked = checkNoteName(v.replace(/^notes\//i, ''), freeNoteKeys())
+        return 'error' in checked ? checked.error : undefined
+      },
+    })
     if (!name) return
     const made = createFreeNote(name)
     if ('error' in made) toast("Couldn't create the note", { tone: 'warn', detail: made.error })
@@ -250,7 +261,7 @@ export default function MyNotes({ selected }: { selected?: string }) {
   }
 
   const remove = async (key: string) => {
-    if (!confirm(`Delete "${noteTitle(key)}"${connected ? ' from your GitHub repo' : ''}? Notes that link to it keep the link text.`)) return
+    if (!(await confirmDialog({ title: `Delete "${noteTitle(key)}"${connected ? ' from your GitHub repo' : ''}?`, body: 'Notes that link to it keep the link text.', confirmLabel: 'Delete', danger: true }))) return
     try {
       await deleteNote(key)
       void navigate({ to: '/notes', search: { n: undefined } })

@@ -14,6 +14,7 @@ import { Editor, useMonacoTheme } from '../lib/monaco'
 import { useOnline } from '../lib/network'
 import { toast } from '../lib/toast'
 import { listContent, publishContent, publishStatus, readContent, type ContentTree, type PublishState } from '../server/content'
+import { confirmDialog } from '../lib/dialog'
 
 interface Doc {
   path: string
@@ -517,8 +518,8 @@ export default function ContentEditor({ item }: { item?: string }) {
                 size="sm"
                 variant="ghost"
                 className="text-fail"
-                onClick={() => {
-                  if (!confirm(`Delete everything in ${item}? It's removed when you publish.`)) return
+                onClick={async () => {
+                  if (!(await confirmDialog({ title: `Delete everything in ${item}?`, body: "It's removed when you publish.", confirmLabel: 'Delete', danger: true }))) return
                   setDocs((prev) => {
                     const next = { ...prev }
                     for (const p of entry.files) {
@@ -537,8 +538,8 @@ export default function ContentEditor({ item }: { item?: string }) {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  if (!confirm(`Discard ${dirty.length} unpublished change${dirty.length > 1 ? 's' : ''}?`)) return
+                onClick={async () => {
+                  if (!(await confirmDialog({ title: `Discard ${dirty.length} unpublished change${dirty.length > 1 ? 's' : ''}?`, body: 'Files go back to the published version.', confirmLabel: 'Discard', danger: true }))) return
                   setDocs((prev) => Object.fromEntries(Object.entries(prev).filter(([, d]) => d.original !== null).map(([p, d]) => [p, { ...d, current: d.original }])))
                 }}
               >

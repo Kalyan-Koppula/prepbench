@@ -9,6 +9,7 @@ import { sectionOfDeck } from '../pages/Quiz'
 import JsWorkspace from './JsWorkspace'
 import { OutputPanel } from './OutputQuestion'
 import { getFe } from './progress'
+import { confirmDialog } from '../lib/dialog'
 
 // A 45-minute JS phone screen: one coding question, five output questions,
 // ten theory cards. The session lives in localStorage so a refresh resumes it.
@@ -182,7 +183,7 @@ export default function PhoneScreen() {
       <div className="ml-auto flex items-center gap-3">
         {!session.endedAt && <Countdown session={session} onExpire={end} />}
         {!session.endedAt ? (
-          <Button size="sm" onClick={() => confirm('End the phone screen now?') && end()}>
+          <Button size="sm" onClick={() => void confirmDialog({ title: 'End the phone screen now?', body: 'Your answers so far are scored.', confirmLabel: 'End now' }).then((ok) => ok && end())}>
             End
           </Button>
         ) : (
