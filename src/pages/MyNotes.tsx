@@ -274,7 +274,7 @@ export default function MyNotes({ selected }: { selected?: string }) {
             New
           </Button>
         </div>
-        <div className="border-b border-rule px-3 py-2 text-xs text-graphite">
+        <div className={cx('border-b border-rule px-3 py-2 text-xs text-graphite', !connected && !conn?.problem && 'hidden md:block')}>
           {connected && conn ? (
             <div className="flex items-center gap-2">
               <a href={`https://github.com/${conn.owner}/${conn.repo}`} target="_blank" rel="noreferrer" className="truncate font-mono hover:text-accent">
@@ -298,6 +298,13 @@ export default function MyNotes({ selected }: { selected?: string }) {
             'Kept in this browser. Connect GitHub to save them to your own repo.'
           )}
         </div>
+        {/* Phones show only this list until a note opens, so the setup steps
+            (in the empty editor pane on desktop) go here too. */}
+        {!connected && !conn?.problem && (
+          <div className="border-b border-rule p-3 md:hidden">
+            <ConnectSteps compact />
+          </div>
+        )}
         <nav className="min-h-0 flex-1 overflow-y-auto p-2 text-sm" aria-label="Notes">
           <div className="mb-1 flex items-center px-1.5 text-xs font-semibold tracking-wide text-faint uppercase">My notes</div>
           {free.length ? <FolderView folder={tree} current={current} unsaved={unsaved} onNew={newNote} /> : <p className="px-1.5 pb-2 text-xs text-faint">{q ? 'No matches.' : 'None yet. Press New.'}</p>}
