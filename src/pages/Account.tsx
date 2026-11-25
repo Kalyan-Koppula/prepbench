@@ -10,6 +10,7 @@ import { setDailyGoal } from '../server/gamification'
 import { BadgeGrid, LevelMeter, useBadges } from '../items/gamify'
 import { refreshStats, useStats } from '../lib/events'
 import { DEFAULT_DAILY_GOAL } from '../lib/xp'
+import { confirmDialog } from '../lib/dialog'
 
 function DailyGoal() {
   const stats = useStats()
@@ -76,7 +77,7 @@ function NotesSettings() {
             </ConnectLink>
             <button
               type="button"
-              onClick={() => confirm('Stop saving notes to GitHub on this device? Your notes stay in the repo.') && disconnectNotes()}
+              onClick={() => void confirmDialog({ title: 'Stop saving notes to GitHub on this device?', body: 'Your notes stay in the repo.', confirmLabel: 'Disconnect' }).then((ok) => ok && disconnectNotes())}
               className="text-graphite underline underline-offset-2 hover:text-ink"
             >
               Disconnect

@@ -13,6 +13,7 @@ import { AppearancePanel } from './AppearancePanel'
 import { InstallButton, OfflineBadge } from './ConnectionStatus'
 import { Modal } from './Modal'
 import { Toaster } from './Toaster'
+import { DialogHost } from './DialogHost'
 import { cx, Kbd } from './ui'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
@@ -420,6 +421,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       {menuOpen && <MobileMenu onClose={() => setMenuOpen(false)} />}
       {helpOpen && <KeyboardHelp onClose={() => setHelpOpen(false)} />}
       <Toaster />
+      <DialogHost />
       {paletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette onClose={() => setPaletteOpen(false)} />

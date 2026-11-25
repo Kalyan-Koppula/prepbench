@@ -17,12 +17,13 @@ export function DifficultyText({ value, className }: { value: Difficulty; classN
   return <span className={cx('font-medium', difficultyClass[value], className)}>{value}</span>
 }
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'mark'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'mark' | 'danger'
 const variantClass: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:brightness-110 disabled:opacity-50',
   secondary: 'border border-rule-strong bg-raised text-ink hover:border-graphite disabled:opacity-50',
   ghost: 'text-graphite hover:text-ink hover:bg-sunken disabled:opacity-50',
   mark: 'bg-mark text-mark-ink hover:brightness-95',
+  danger: 'bg-fail text-white hover:brightness-110 disabled:opacity-50',
 }
 
 export function Button({

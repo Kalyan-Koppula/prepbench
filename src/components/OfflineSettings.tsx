@@ -1,3 +1,4 @@
+import { confirmDialog } from '../lib/dialog'
 import { useOnline } from '../lib/network'
 import { offlineSizeLabel, removeOfflineCopy, saveForOffline, useOffline } from '../lib/pwa'
 import { useSession } from '../lib/session'
@@ -49,7 +50,7 @@ export default function OfflineSettings() {
               Finish saving
             </Button>
           )}
-          <Button onClick={() => confirm('Remove the offline copy from this device? Pages you open are still cached as usual.') && removeOfflineCopy()}>Remove offline copy</Button>
+          <Button onClick={() => void confirmDialog({ title: 'Remove the offline copy from this device?', body: 'Pages you open are still cached as usual.', confirmLabel: 'Remove', danger: true }).then((ok) => ok && removeOfflineCopy())}>Remove offline copy</Button>
         </div>
       </>
     )

@@ -11,6 +11,7 @@ import { feKey, getFe, recordFeAttempt, saveFeCode, useFeProgress } from './prog
 import { revealSolution, SolvedPanel } from '../items/ItemNav'
 import { NotesPane } from '../items/NotesPane'
 import { useReviews } from '../items/review'
+import { confirmDialog } from '../lib/dialog'
 
 const CodeEditor = lazy(() => import('../dsa/CodeEditor'))
 
@@ -154,7 +155,7 @@ export default function HookWorkspace({ q, banner }: { q: HookQuestionData; bann
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  if (confirm('Replace your code with the starter?')) onChange(q.starter)
+                  void confirmDialog({ title: 'Replace your code with the starter?', body: 'What you have written here is replaced.', confirmLabel: 'Replace', danger: true }).then((ok) => ok && onChange(q.starter))
                 }}
               >
                 Reset

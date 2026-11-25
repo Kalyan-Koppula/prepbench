@@ -19,6 +19,7 @@ import { cx } from '../components/ui'
 import { CodeBlockView } from './CodeBlockView'
 import { CodeKeys, EditorKeys, shortcut } from './keys'
 import { QuizHeading } from './QuizHeading'
+import { promptDialog } from '../lib/dialog'
 
 const lowlight = createLowlight(common)
 
@@ -99,9 +100,16 @@ function Toolbar({ editor, variant, actions, flush }: { editor: Editor; variant:
       {label}
     </button>
   )
-  const link = () => {
+  const link = async () => {
     const prev = editor.getAttributes('link').href as string | undefined
-    const href = prompt('Link URL (empty to remove):', prev ?? 'https://')
+    const href = await promptDialog({
+      title: prev ? 'Edit link' : 'Add link',
+      label: 'URL (leave empty to remove the link)',
+      defaultValue: prev ?? 'https://',
+      inputType: 'url',
+      allowEmpty: true,
+      confirmLabel: 'Save',
+    })
     if (href === null) return
     if (!href) c().unsetLink().run()
     else c().extendMarkRange('link').setLink({ href }).run()

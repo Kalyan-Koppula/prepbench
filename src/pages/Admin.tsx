@@ -5,6 +5,7 @@ import { formatFullDate } from '../lib/dates'
 import { useSession } from '../lib/session'
 import type { SessionUser, Status } from '../server/auth'
 import { deleteUser, setUserRole, setUserStatus, type AdminUser } from '../server/fns'
+import { confirmDialog } from '../lib/dialog'
 
 const TABS: { status: Status; label: string; empty: string }[] = [
   { status: 'pending', label: 'Waiting', empty: 'Nobody is waiting for approval.' },
@@ -42,8 +43,8 @@ function UserRow({ u, me, onChanged }: { u: AdminUser; me: SessionUser | null; o
     }
   }
   const status = (s: Status) => run(() => setUserStatus({ data: { id: u.id, status: s } }))
-  const remove = () => {
-    if (confirm(`Delete @${u.login} and all their progress? They can sign in again later as a new, pending account.`)) run(() => deleteUser({ data: { id: u.id } }))
+  const remove = async () => {
+    if (await confirmDialog({ title: `Delete @${u.login} and all their progress?`, body: 'They can sign in again later as a new, pending account.', confirmLabel: 'Delete user', danger: true })) run(() => deleteUser({ data: { id: u.id } }))
   }
 
   return (
