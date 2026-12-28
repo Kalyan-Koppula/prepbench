@@ -253,9 +253,10 @@ bun scripts/content/check.ts content/js/<category>      # JS questions
 bun scripts/content/check.ts content/output/<category>  # output questions
 bun scripts/content/check.ts content/types              # type challenges
 bun scripts/content/check-hooks.ts [slug...]            # React hooks (Vitest + jsdom)
+bun scripts/content/check-ui.ts [slug...]               # machine-coding UI questions (React + vanilla)
 ```
 
-Reference examples to copy the shape of: `content/js/functions/debounce/`, `content/output/event-loop/promise-vs-timeout.md`, `content/hooks/use-debounced-value/`, `content/types/my-pick/`.
+Reference examples to copy the shape of: `content/js/functions/debounce/`, `content/output/event-loop/promise-vs-timeout.md`, `content/hooks/use-debounced-value/`, `content/types/my-pick/`, `content/ui/todo-list/`.
 
 ### JS coding questions
 
@@ -366,6 +367,33 @@ content/types/<slug>/
 - `tests.ts` can use the built-in helpers `Equal<X, Y>`, `NotEqual<X, Y>`, `Expect<T extends true>`, `ExpectFalse<T extends false>`, `IsAny<T>`, `NotAny<T>`, plus `// @ts-expect-error` lines for inputs that must be rejected. At least 4 assertions.
 - Checked under `strict` with TypeScript 5.x semantics (the editor's TS). The solution must produce zero errors; the starter must produce at least one error in the tests.
 - The statement says which built-in the user must not use (e.g. "without `Pick`").
+
+### Machine-coding (UI) questions
+
+Each question is built twice, once in React and once in plain HTML and JavaScript, and both versions pass the same tests.
+
+```
+content/ui/<slug>/
+  problem.md              # frontmatter adds `category` (short label, e.g. "Forms & events")
+  editorial.md
+  react.starter.jsx       # `export default function App()`, renders and has TODOs
+  react.solution.jsx
+  react.test.jsx          # imports from '@testing-library/react' and `App from './App'`
+  vanilla.starter.html    # a full `<!doctype html><html>…` page with an inline <script>
+  vanilla.solution.html
+  vanilla.test.js         # no imports: Testing Library helpers are globals
+```
+
+- **Body of `problem.md`:** a short intro, then `## Requirements`, `## Edge cases` and `## What the tests look for`. The last is a table listing each element the tests query and how they find it (role plus accessible name). This table is the contract, so both versions must follow it.
+- **Hints** are 1–3 strings. Quote each one in single quotes: a hint that starts with a backtick or contains `: ` is not valid YAML unquoted.
+- **React tests** run in Sandpack in the browser and under Vitest with jsdom in the checker (`jest` is aliased to `vi`). Use `render`, `screen`, `within`, `fireEvent`, `waitFor`.
+- **Vanilla tests** run against the page in a same-origin iframe in the browser and in jsdom in the checker. The globals are `render(setup?)`, `screen`, `within`, `fireEvent`, `waitFor`, `wait(ms)`, `act`, `document`, `window`, `expect`, `jest.fn()`, `test`/`it`, `describe` and `beforeEach`. Each test must `await render()`, which loads a fresh copy of the page with an empty `localStorage`. `render((win) => { … })` runs before the page's scripts, so a test can stub a seam there.
+- **Write the vanilla tests by copying the React tests.** Drop the imports, replace `render(<App />)` with `await render()`, and make each test `async`. Keep the names and assertions identical.
+- **Queries:** find elements by role, label or text. Assert with plain matchers (`toBe`, `toEqual`, `toBeNull`, `toHaveLength`), since jest-dom matchers are not available. To type, use `fireEvent.input(el, { target: { value } })`, which drives both React's `onChange` and a vanilla `input` listener.
+- **Seams:** data that a real app would fetch comes from a global the page reads, falling back to a built-in default, e.g. `window.searchCountries`, `window.fetchPosts` or `window.MEMORY_CARDS`. The React test sets it before `render(<App />)`; the vanilla test sets it in the `render((win) => …)` callback.
+- **Timers:** use real timers with short waits (≤ 300 ms in total per test). For APIs that jsdom lacks (e.g. `IntersectionObserver`), install a fake on `window` through the seam.
+- **Size and rules:** 4–10 tests per mode. Each solution must pass every test, and each starter must fail at least one, in both modes.
+- **Preview:** the in-app preview prefixes the page's `localStorage` keys, so a solution that persists state never clashes with the app's own keys.
 
 ### Plans, lists and worksheets
 

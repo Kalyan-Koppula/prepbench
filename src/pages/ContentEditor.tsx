@@ -55,6 +55,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: 'output', label: 'Output questions' },
   { id: 'hooks', label: 'React hooks' },
   { id: 'types', label: 'Type challenges' },
+  { id: 'ui', label: 'UI coding' },
   { id: 'quiz', label: 'Flashcard decks' },
   { id: 'plans', label: 'Plans' },
 ]
@@ -79,7 +80,7 @@ function writeJson(key: string, value: unknown) {
 export function itemRoot(path: string) {
   const p = path.split('/')
   if ((p[0] === 'dsa' || p[0] === 'js') && p.length >= 4) return p.slice(0, 3).join('/')
-  if ((p[0] === 'hooks' || p[0] === 'types') && p.length >= 3) return p.slice(0, 2).join('/')
+  if ((p[0] === 'hooks' || p[0] === 'types' || p[0] === 'ui') && p.length >= 3) return p.slice(0, 2).join('/')
   return path
 }
 
@@ -93,7 +94,8 @@ function itemLabel(root: string) {
   return pretty(last)
 }
 
-const FILE_ORDER = ['problem.md', 'editorial.md', 'solution.ts', 'solution.js', 'starter.ts', 'starter.js', 'brute.ts', 'checker.ts', 'tests.json', 'tests.js', 'tests.ts']
+const FILE_ORDER = ['problem.md', 'editorial.md', 'solution.ts', 'solution.js', 'starter.ts', 'starter.js', 'brute.ts', 'checker.ts', 'tests.json', 'tests.js', 'tests.ts',
+  'react.starter.jsx', 'react.solution.jsx', 'react.test.jsx', 'vanilla.starter.html', 'vanilla.solution.html', 'vanilla.test.js']
 const sortFiles = (a: string, b: string) => {
   const ia = FILE_ORDER.indexOf(a.split('/').pop()!)
   const ib = FILE_ORDER.indexOf(b.split('/').pop()!)
@@ -104,6 +106,7 @@ function monacoLanguage(path: string) {
   if (path.endsWith('.json')) return 'json'
   if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript'
   if (path.endsWith('.js') || path.endsWith('.jsx')) return 'javascript'
+  if (path.endsWith('.html')) return 'html'
   return 'plaintext'
 }
 

@@ -14,8 +14,9 @@
     "db:migrate": "wrangler d1 migrations apply prepbench --local",
     "db:migrate:remote": "wrangler d1 migrations apply prepbench --remote",
     "cf-typegen": "wrangler types",
-    "deploy": "bun run content:check && bun run content:check-hooks && bun run build && tsc -b && wrangler deploy",
-    "content:check-hooks": "bun scripts/content/check-hooks.ts"
+    "deploy": "bun run content:check && bun run content:check-hooks && bun run content:check-ui && bun run build && tsc -b && wrangler deploy",
+    "content:check-hooks": "bun scripts/content/check-hooks.ts",
+    "content:check-ui": "bun scripts/content/check-ui.ts"
   },
   "dependencies": {
     "@codesandbox/sandpack-react": "^2.20.0",

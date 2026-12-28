@@ -14,6 +14,9 @@ export interface QuestionProgress {
   failedRunCount?: number
   hintsShown?: number
   lastTestResult?: 'pass' | 'fail' | null
+  // Machine-coding questions: the mode last open and the modes whose tests have passed.
+  mode?: 'react' | 'vanilla'
+  solvedModes?: ('react' | 'vanilla')[]
 }
 
 // Section 6 names this ExerciseProgress; questions and primitives share the

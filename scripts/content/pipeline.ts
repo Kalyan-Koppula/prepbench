@@ -52,7 +52,6 @@ const SHIKI_LANGS: BundledLanguage[] = ['js', 'ts', 'jsx', 'tsx', 'html', 'css',
 
 import { createHash } from 'node:crypto'
 import { primitives } from '../../src/content/primitives.ts'
-import { questions as uiQuestions } from '../../src/content/questions.ts'
 import { buildFrontend, type FrontendBuild } from './frontend.ts'
 import type { Access, ArticleData, ArticleMeta, Exercise, Manifest, PatternMeta, Plan, ProblemData, QuizDeckData, TrackMeta } from '../../src/lib/contentTypes.ts'
 export type { ArticleData, ArticleMeta, Manifest, PatternMeta, ProblemData, TrackMeta }
@@ -567,7 +566,6 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     articles: new Set(articles.map((a) => a.slug)),
     decks: new Set(quizDecks.map((d) => d.id)),
     problems: new Set(problems.map((p) => p.slug)),
-    uiQuestions: new Set(uiQuestions.map((q) => q.id)),
     javaExercises: new Set(exercises.map((e) => e.id)),
     complete: !opts.only?.length,
   })
@@ -632,7 +630,7 @@ export async function buildContent(root: string, opts: { only?: string[] } = {})
     quizDecks: quizDecks.map(({ cards: _cards, ...meta }) => meta),
     exercises: exercises.map(({ id, module, title, path, test }) => ({ id, module, title, path, test })),
     frontend: frontend.manifest,
-    ui: uiQuestions.map(({ id, title, difficulty, category }) => ({ id, title, difficulty, category })),
+    ui: frontend.ui.map(({ id, title, difficulty, category, order, tags, frequency }) => ({ id, title, difficulty, category, order, tags, frequency })),
     primitives: primitives.map(({ id, name }) => ({ id, name })),
     plans: allPlans,
   }
@@ -727,7 +725,7 @@ export function writeGenerated(outDir: string, result: BuildResult) {
     }
   }
   const uiMeta = metaOf(m.ui)
-  for (const q of uiQuestions) item(`ui:${q.id}`, 'ui', q.id, `/frontend/questions/${q.id}`, q, uiMeta.get(q.id)!, textParagraph(q.problem))
+  for (const q of result.frontend.ui) item(`ui:${q.id}`, 'ui', q.id, `/frontend/questions/${q.id}`, q, uiMeta.get(q.id)!, firstParagraph(q.statementHtml))
   const exMeta = metaOf(m.exercises)
   for (const e of result.exercises) item(`java:${e.id}`, 'java', e.id, `/java/exercises/${e.id}`, e, exMeta.get(e.id)!, textParagraph(e.goal))
 

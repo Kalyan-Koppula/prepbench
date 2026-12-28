@@ -38,6 +38,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run content:check
       - run: bun run content:check-hooks
+      - run: bun run content:check-ui
       - run: bun run build
       # worker-configuration.d.ts (the Env types) is generated, not committed.
       - run: bun run cf-typegen

@@ -2,6 +2,7 @@
 //   content/js/<category>/<slug>/      JS coding questions (scenario tests)
 //   content/output/<category>/<slug>.md "what gets logged?" questions
 //   content/hooks/<slug>/              React hook questions (tested by check-hooks.ts)
+//   content/ui/<slug>/                 machine-coding questions, React + vanilla (tested by check-ui.ts)
 //   content/types/<slug>/              TypeScript type challenges
 //   content/plans/<id>.md              study plans, lists and worksheets
 // Every question is executed here: reference solutions must pass, starters
@@ -23,6 +24,7 @@ import type {
   Plan,
   PlanItem,
   TypeChallengeData,
+  UiQuestionData,
 } from '../../src/lib/contentTypes.ts'
 import { DIFFICULTIES, highlight, IDENT_RE, isStringArray, parseFrontmatter, readIf, renderMarkdown, SLUG_RE, stripTypes, subdirs, type Problems } from './pipeline.ts'
 
@@ -36,6 +38,7 @@ export interface FrontendBuild {
   output: OutputQuestionData[]
   hooks: HookQuestionData[]
   types: TypeChallengeData[]
+  ui: UiQuestionData[]
 }
 
 type Scope = (path: string) => boolean
@@ -322,6 +325,57 @@ async function buildHooks(root: string, report: Problems, scope: Scope) {
   return out.sort((a, b) => a.order - b.order)
 }
 
+// ---------- Machine-coding (UI) questions (behaviour checked by scripts/content/check-ui.ts) ----------
+
+const UI_FILES = {
+  problem: 'problem.md',
+  editorial: 'editorial.md',
+  reactStarter: 'react.starter.jsx',
+  reactSolution: 'react.solution.jsx',
+  reactTests: 'react.test.jsx',
+  vanillaStarter: 'vanilla.starter.html',
+  vanillaSolution: 'vanilla.solution.html',
+  vanillaTests: 'vanilla.test.js',
+} as const
+
+async function buildUi(root: string, report: Problems, scope: Scope) {
+  const out: UiQuestionData[] = []
+  for (const slug of subdirs(join(root, 'content', 'ui'))) {
+    const dir = join(root, 'content', 'ui', slug)
+    const where = relative(root, dir)
+    if (!scope(where)) continue
+    const errorsBefore = report.errors.length
+    if (!SLUG_RE.test(slug)) report.err(where, 'folder name must be kebab-case')
+    const f = Object.fromEntries(Object.entries(UI_FILES).map(([k, file]) => [k, readIf(join(dir, file))])) as Record<keyof typeof UI_FILES, string | undefined>
+    for (const [k, file] of Object.entries(UI_FILES)) if (!f[k as keyof typeof UI_FILES]?.trim()) report.err(where, `missing ${file}`)
+    if (report.errors.length > errorsBefore) continue
+    const { data: fm, content: body } = parseFrontmatter(f.problem!, where, report)
+    checkCommon(where, fm, report)
+    checkHints(where, fm.hints, report)
+    if (typeof fm.category !== 'string' || !fm.category.trim()) report.err(where, 'category is required (a short label such as "State & lists")')
+    for (const k of ['reactStarter', 'reactSolution'] as const) if (!/export\s+default\b/.test(f[k]!)) report.err(where, `${UI_FILES[k]} must \`export default\` the App component`)
+    if (!/from\s+["']\.\/App["']/.test(f.reactTests!)) report.err(where, 'react.test.jsx must import App from "./App"')
+    for (const k of ['vanillaStarter', 'vanillaSolution'] as const) if (!/<html[\s>]/i.test(f[k]!)) report.err(where, `${UI_FILES[k]} must be a whole HTML document`)
+    if (/^\s*import\s/m.test(f.vanillaTests!)) report.err(where, 'vanilla.test.js runs with globals (render, screen, fireEvent, …); it must not import anything')
+    if (report.errors.length > errorsBefore) continue
+    out.push({
+      id: slug,
+      title: fm.title,
+      difficulty: fm.difficulty,
+      category: fm.category,
+      order: fm.order,
+      tags: fm.tags ?? [],
+      frequency: fm.frequency,
+      hints: fm.hints,
+      statementHtml: await renderMarkdown(body),
+      editorialHtml: await renderMarkdown(f.editorial!),
+      react: { starter: f.reactStarter!, solution: f.reactSolution!, solutionHtml: await highlight(f.reactSolution!.trim(), 'jsx'), tests: f.reactTests! },
+      vanilla: { starter: f.vanillaStarter!, solution: f.vanillaSolution!, solutionHtml: await highlight(f.vanillaSolution!.trim(), 'html'), tests: f.vanillaTests! },
+    })
+  }
+  return out.sort((a, b) => a.order - b.order)
+}
+
 // ---------- TypeScript type challenges ----------
 
 
@@ -438,7 +492,7 @@ export async function buildFrontend(
   root: string,
   report: Problems,
   scope: Scope,
-  context: { articles: Set<string>; decks: Set<string>; problems: Set<string>; uiQuestions: Set<string>; javaExercises: Set<string>; complete: boolean },
+  context: { articles: Set<string>; decks: Set<string>; problems: Set<string>; javaExercises: Set<string>; complete: boolean },
 ): Promise<FrontendBuild> {
   // Starters routinely leave rejected promises unhandled; Node would treat
   // that as fatal during `vite build`. Output snippets install their own
@@ -455,6 +509,7 @@ export async function buildFrontend(
   }
   const hooks = await buildHooks(root, report, scope)
   const types = await buildTypes(root, report, scope)
+  const ui = await buildUi(root, report, scope)
 
   const dupes = (kind: string, slugs: string[]) => {
     const seen = new Set<string>()
@@ -477,7 +532,7 @@ export async function buildFrontend(
       deck: context.decks,
       hook: new Set(hooks.map((h) => h.slug)),
       type: new Set(types.map((t) => t.slug)),
-      ui: context.uiQuestions,
+      ui: new Set(ui.map((q) => q.id)),
       problem: context.problems,
       java: context.javaExercises,
     },
@@ -511,5 +566,6 @@ export async function buildFrontend(
     output: output.questions,
     hooks,
     types,
+    ui,
   }
 }

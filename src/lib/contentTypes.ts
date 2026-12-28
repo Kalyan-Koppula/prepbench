@@ -102,7 +102,7 @@ export interface Manifest {
   quizDecks: QuizDeckMeta[]
   exercises: ExerciseMeta[]
   frontend: FrontendManifest
-  ui: UiQuestionMeta[] // machine-coding questions (full data: src/generated/ui/<id>.json)
+  ui: UiQuestionMeta[] // machine-coding questions (full data: src/generated/ui/<id>.json, from content/ui)
   primitives: PrimitiveMeta[]
   plans: Plan[] // every plan, authored and generated, across sections
 }
@@ -139,6 +139,27 @@ export interface UiQuestionMeta {
   title: string
   difficulty: Difficulty
   category: string
+  order: number
+  tags: string[]
+  frequency: Frequency
+}
+
+// One mode of a machine-coding question: React edits /App.js (tests use
+// Testing Library in Sandpack); vanilla edits a whole HTML document (tests
+// use src/fe/uiHarness.ts against the preview).
+export interface UiModeData {
+  starter: string
+  solution: string
+  solutionHtml: string
+  tests: string
+}
+
+export interface UiQuestionData extends UiQuestionMeta {
+  hints: string[]
+  statementHtml: string
+  editorialHtml: string
+  react: UiModeData
+  vanilla: UiModeData
 }
 
 // ---------- Frontend first round ----------

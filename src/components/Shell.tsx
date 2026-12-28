@@ -329,7 +329,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     // Back from connecting GitHub for notes (token in the URL fragment).
     void finishNotesConnect()
   }, [router])
-  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|admin\/content|notes|frontend\/(js|hooks|types)\/[^/]+)\/?$/.test(pathname)
+  const fullBleed = /^\/(problems\/(?!patterns)[^/]+|mock\/session|admin\/content|notes|frontend\/(js|hooks|types|questions)\/[^/]+)\/?$/.test(pathname)
   const bare = pathname === '/login'
 
   useEffect(() => {
