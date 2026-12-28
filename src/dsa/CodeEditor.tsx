@@ -20,6 +20,7 @@ const beforeMount: BeforeMount = (monaco) => {
     strict: true,
     noImplicitAny: false,
     lib: ['esnext'],
+    jsx: tsApi.JsxEmit.Preserve, // machine-coding React answers are JSX
   }
   for (const defaults of [tsApi.typescriptDefaults, tsApi.javascriptDefaults]) {
     defaults.setCompilerOptions({ ...defaults.getCompilerOptions(), ...options })
@@ -34,9 +35,10 @@ interface Props {
   onChange: (value: string) => void
   onRun: () => void
   onSubmit: () => void
+  language?: string // overrides `lang`, e.g. 'html' for vanilla UI answers
 }
 
-export default function CodeEditor({ path, lang, value, onChange, onRun, onSubmit }: Props) {
+export default function CodeEditor({ path, lang, value, onChange, onRun, onSubmit, language }: Props) {
   const theme = useMonacoTheme()
   // Monaco binds commands once at mount; keep the latest callbacks in refs.
   const run = useRef(onRun)
@@ -54,7 +56,7 @@ export default function CodeEditor({ path, lang, value, onChange, onRun, onSubmi
   return (
     <Editor
       path={path}
-      language={lang === 'ts' ? 'typescript' : 'javascript'}
+      language={language ?? (lang === 'ts' ? 'typescript' : 'javascript')}
       value={value}
       theme={theme}
       beforeMount={beforeMount}

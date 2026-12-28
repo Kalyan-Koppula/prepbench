@@ -1,6 +1,5 @@
 import { createIsomorphicFn } from '@tanstack/react-start'
 import type { Primitive } from '../content/primitives'
-import type { Question } from '../content/questions'
 import { hasFullAccess } from '../server/auth'
 import {
   isLocked,
@@ -24,6 +23,7 @@ import {
   type QuizDeckMeta,
   type TypeChallengeData,
   type TypeChallengeMeta,
+  type UiQuestionData,
   type UiQuestionMeta,
 } from './contentTypes'
 import { readProfileCookie } from './profile'
@@ -97,7 +97,7 @@ export const loadJsQuestion = gatedLoader<JsQuestionData, JsQuestionMeta>(import
 export const loadOutputQuestion = gatedLoader<OutputQuestionData, OutputQuestionMeta>(import.meta.glob('../generated/output/*.json', { import: 'default' }), 'output')
 export const loadHookQuestion = gatedLoader<HookQuestionData, HookQuestionMeta>(import.meta.glob('../generated/hooks/*.json', { import: 'default' }), 'hooks')
 export const loadTypeChallenge = gatedLoader<TypeChallengeData, TypeChallengeMeta>(import.meta.glob('../generated/types/*.json', { import: 'default' }), 'types')
-export const loadUiQuestion = gatedLoader<Question, UiQuestionMeta>(import.meta.glob('../generated/ui/*.json', { import: 'default' }), 'ui')
+export const loadUiQuestion = gatedLoader<UiQuestionData, UiQuestionMeta>(import.meta.glob('../generated/ui/*.json', { import: 'default' }), 'ui')
 export const loadExercise = gatedLoader<Exercise, ExerciseMeta>(import.meta.glob('../generated/java/*.json', { import: 'default' }), 'java')
 
 // A primitive outside the free sample, as the public bundle has it.

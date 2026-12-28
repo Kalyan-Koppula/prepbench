@@ -8,7 +8,7 @@ export const Route = createFileRoute('/frontend/questions/')({
   component: () => (
     <ItemList
       listId="ui" header={<Link to="/frontend" className="text-sm text-graphite hover:text-ink">Frontend</Link>}
-      intro={"Machine-coding rounds: build the component in your own setup against the requirement checklist, then compare notes with the walkthrough."}
+      intro={"Machine-coding rounds: build a working component in React or plain HTML and JavaScript, see it live in the preview, and submit it against Testing Library tests."}
     />
   ),
 })

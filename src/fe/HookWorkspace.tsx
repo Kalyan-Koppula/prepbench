@@ -1,12 +1,12 @@
 import { SandpackProvider, useSandpack } from '@codesandbox/sandpack-react'
-import { lazy, Suspense, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ReactTestRunner, REACT_TEST_SETUP } from '../components/ExerciseWorkspace'
-import { Button, cx, Spinner } from '../components/ui'
+import { Button, Spinner } from '../components/ui'
 import type { HookQuestionData } from '../lib/contentTypes'
 import { useOnline } from '../lib/network'
 import { useTheme } from '../lib/theme'
 import type { TestResult } from '../lib/testRunner'
-import { Hints, ItemHeader, Locked, TabbedPane, usePanelClose, WorkspaceLayout } from './FeLayout'
+import { Hints, ItemHeader, Locked, TabbedPane, TestResults, usePanelClose, WorkspaceLayout } from './FeLayout'
 import { feKey, getFe, recordFeAttempt, saveFeCode, useFeProgress } from './progress'
 import { revealSolution, SolvedPanel } from '../items/ItemNav'
 import { NotesPane } from '../items/NotesPane'
@@ -93,33 +93,6 @@ function SyncedEditor({ path, code, onChange }: { path: string; code: string; on
   )
 }
 
-function Results({ results, running }: { results: TestResult[] | null; running: boolean }): ReactNode {
-  if (!results) return <p className="text-sm text-graphite">{running ? 'Running…' : 'Tests run in an in-browser React sandbox. The first run takes a few seconds while dependencies load.'}</p>
-  const passed = results.filter((r) => r.pass).length
-  const allPass = results.length > 0 && passed === results.length
-  return (
-    <div className="space-y-3">
-      <div className="flex items-baseline gap-4">
-        <h3 className={cx('text-lg font-bold', allPass ? 'text-pass' : 'text-fail')}>{allPass ? 'All tests passed' : `${results.length - passed} failing`}</h3>
-        <span className="text-sm text-graphite">
-          {passed} / {results.length} passed
-        </span>
-      </div>
-      <ul className="divide-y divide-rule rounded-md border border-rule">
-        {results.map((r, i) => (
-          <li key={i} className="pb-enter px-3 py-2 text-sm" style={{ '--i': i } as CSSProperties}>
-            <div className="flex items-center gap-2">
-              <span aria-hidden className={cx('pb-pop size-2 shrink-0 rounded-full', r.pass ? 'bg-pass' : 'bg-fail')} />
-              <span>{r.name}</span>
-            </div>
-            {!r.pass && r.error && <pre className="mt-2 rounded-md border border-fail/40 bg-sunken px-3 py-2 font-mono text-[12px] whitespace-pre-wrap">{r.error.slice(0, 1200)}</pre>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 export default function HookWorkspace({ q, banner }: { q: HookQuestionData; banner?: ReactNode }) {
   const theme = useTheme()
   const online = useOnline()
@@ -142,7 +115,7 @@ export default function HookWorkspace({ q, banner }: { q: HookQuestionData; bann
   }
 
   return (
-    <SandpackProvider template="react" theme={theme === 'dark' ? 'dark' : 'light'} files={files} customSetup={REACT_TEST_SETUP}>
+    <SandpackProvider style={{ height: '100%' }} template="react" theme={theme === 'dark' ? 'dark' : 'light'} files={files} customSetup={REACT_TEST_SETUP}>
       <WorkspaceLayout
         title={q.title}
         banner={banner}
@@ -184,7 +157,7 @@ export default function HookWorkspace({ q, banner }: { q: HookQuestionData; bann
                 Hook tests run in CodeSandbox's bundler and need a connection. Keep writing; your code is saved and you can submit once you're back online.
               </p>
             )}
-            <Results results={results} running={false} />
+            <TestResults results={results} idle="Tests run in an in-browser React sandbox. The first run takes a few seconds while dependencies load." />
             {results && results.length > 0 && results.every((r) => r.pass) && <SolvedPanel className="mt-4" itemKey={`hook:${q.slug}`} />}
           </div>
         }

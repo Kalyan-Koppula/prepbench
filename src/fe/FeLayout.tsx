@@ -1,9 +1,10 @@
 import { ClientOnly } from '@tanstack/react-router'
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import Split from '../components/Split'
 import { useTabParam } from '../items/nav'
 import { Button, cx, DifficultyText, Spinner } from '../components/ui'
 import type { Difficulty, Frequency } from '../lib/contentTypes'
+import type { TestResult } from '../lib/testRunner'
 
 // Shared two-pane layout for the frontend workspaces (JS, hooks, types):
 // statement tabs on the left, editor and results on the right.
@@ -120,7 +121,21 @@ export function TabbedPane({ tabs, onClose, className }: { tabs: PaneTab[]; onCl
 }
 
 // Statement on the left; editor over results on the right. On phones they stack.
-export function WorkspaceLayout({ left, editor, results, banner, title }: { left: ReactNode; editor: ReactNode; results: ReactNode; banner?: ReactNode; title: string }) {
+export function WorkspaceLayout({
+  left,
+  editor,
+  results,
+  banner,
+  title,
+  editorSplit = { storageKey: 'pb-fe-split-editor', initial: 0.6 },
+}: {
+  left: ReactNode
+  editor: ReactNode
+  results: ReactNode
+  banner?: ReactNode
+  title: string
+  editorSplit?: { storageKey: string; initial: number }
+}) {
   const wide = useWide()
   const [open, setOpen] = useState(true)
   useEffect(() => {
@@ -138,7 +153,7 @@ export function WorkspaceLayout({ left, editor, results, banner, title }: { left
 
   const right = (
     <ClientOnly fallback={<Spinner label="Loading editor" />}>
-      <Split direction="column" storageKey="pb-fe-split-editor" initial={0.6} min={0.25} max={0.85} className="h-full" first={editor} second={results} />
+      <Split direction="column" storageKey={editorSplit.storageKey} initial={editorSplit.initial} min={0.2} max={0.85} className="h-full" first={editor} second={results} />
     </ClientOnly>
   )
 
@@ -193,6 +208,34 @@ export function Locked({ onReveal, what = 'solution' }: { onReveal: () => void; 
       <Button className="mt-4" onClick={onReveal}>
         Show the {what}
       </Button>
+    </div>
+  )
+}
+
+// Pass/fail list for a Testing Library run (hooks, UI questions).
+export function TestResults({ results, idle }: { results: TestResult[] | null; idle: ReactNode }) {
+  if (!results) return <p className="text-sm text-graphite">{idle}</p>
+  const passed = results.filter((r) => r.pass).length
+  const allPass = results.length > 0 && passed === results.length
+  return (
+    <div className="space-y-3">
+      <div className="flex items-baseline gap-4">
+        <h3 className={cx('text-lg font-bold', allPass ? 'text-pass' : 'text-fail')}>{allPass ? 'All tests passed' : results.length ? `${results.length - passed} failing` : 'No tests ran'}</h3>
+        <span className="text-sm text-graphite">
+          {passed} / {results.length} passed
+        </span>
+      </div>
+      <ul className="divide-y divide-rule rounded-md border border-rule">
+        {results.map((r, i) => (
+          <li key={i} className="pb-enter px-3 py-2 text-sm" style={{ '--i': i } as CSSProperties}>
+            <div className="flex items-center gap-2">
+              <span aria-hidden className={cx('pb-pop size-2 shrink-0 rounded-full', r.pass ? 'bg-pass' : 'bg-fail')} />
+              <span>{r.name}</span>
+            </div>
+            {!r.pass && r.error && <pre className="mt-2 rounded-md border border-fail/40 bg-sunken px-3 py-2 font-mono text-[12px] whitespace-pre-wrap">{r.error.slice(0, 1200)}</pre>}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
